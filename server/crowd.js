@@ -141,7 +141,7 @@ export async function fetchCrowd({ serviceKey, apiBase, mobileApp, places, fetch
     } catch (err) {
       if (!(err instanceof TourApiError)) throw err;
       if (AUTH_CODES.has(String(err.code))) {
-        throw new CrowdUnavailableError(`활용신청이 필요합니다 (${err.message})`, 'not-applied');
+        throw new CrowdUnavailableError(err.message, 'not-applied');
       }
       if (String(err.code) === DAILY_LIMIT) throw new CrowdUnavailableError(err.message, 'limit');
       if (isNoData(err)) {
