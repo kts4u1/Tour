@@ -2,6 +2,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import express from 'express';
 import { CATEGORIES, RADII_KM, SORTS, WHEN_FILTERS } from './catalog.js';
+import { demoCrowd } from './crowd.js';
+import { DEMO_PLACES } from './demo/data.js';
 import { BadRequestError, NotFoundError } from './errors.js';
 import { todayKST } from './lib/dates.js';
 import { handleFoodRequest } from './food/api.js';
@@ -48,7 +50,7 @@ export function createApp({ source, rootDir, now = () => new Date(), food = null
         mode: source.mode,
         demo: source.mode === 'demo',
         today: todayKST(now()),
-        dataStatus: source.status(),
+        dataStatus: { ...source.status(), crowd: source.mode === 'demo' ? { status: 'demo', count: DEMO_PLACES.length } : null },
         food: food ? { enabled: true, demo: Boolean(food.demo) } : null,
       }),
     );
@@ -97,6 +99,13 @@ export function createApp({ source, rootDir, now = () => new Date(), food = null
   api.use((req, res) => res.status(404).json({ error: '없는 API 입니다.' }));
 
   app.use('/api', api);
+
+  // 혼잡도 예측: Cloudflare 배포에서는 빌드 때 만든 파일, Node 서버에서는 데모 모드일 때만 예시 데이터
+  app.get('/data/crowd.json', (req, res) => {
+    if (source.mode !== 'demo') return res.status(404).json({ error: '혼잡도 예측 데이터가 없습니다.' });
+    res.set('Cache-Control', 'no-store');
+    res.json(demoCrowd(DEMO_PLACES, todayKST(now())));
+  });
 
   const leafletDist = path.dirname(require.resolve('leaflet/dist/leaflet.js'));
   app.use('/vendor/leaflet', express.static(leafletDist, { maxAge: '7d' }));

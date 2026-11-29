@@ -1,5 +1,6 @@
 // 상세 정보 바텀시트
 import { api } from './api.js';
+import { bindCrowdChart, crowdFor, crowdSection } from './crowd.js';
 import { state } from './state.js';
 import {
   FOOD_KIND, ICON, addDays, categoryIcon, distanceKm, durationText, escapeHtml, fmtDistance, fmtRange, safeUrl, statusInfo, toast,
@@ -9,6 +10,8 @@ const dialog = document.getElementById('detailDialog');
 const body = document.getElementById('detailBody');
 let controller = null;
 let current = null;
+let crowdHtml = ''; // 혼잡도 예측 (관광지만, 따로 불러와서 끼워 넣음)
+let lastRender = null;
 
 function heroHtml(item) {
   if (item.image) {
@@ -45,6 +48,7 @@ function actionsHtml(item) {
 }
 
 function render(item, detail, { loading = false, error = null } = {}) {
+  lastRender = [item, detail, { loading, error }];
   const today = state.today;
   const status = statusInfo(item, today);
   const loc = state.location;
@@ -85,6 +89,7 @@ function render(item, detail, { loading = false, error = null } = {}) {
       ${item.start ? `<p class="detail-period">${escapeHtml(fmtRange(item.start, item.end, today, true))} <span class="len">· ${escapeHtml(durationText(item.start, item.end))}</span></p>` : ''}
       ${item.addr ? `<p class="detail-addr">${escapeHtml(item.addr)}${dist != null ? ` · ${escapeHtml(fmtDistance(dist))}` : ''}</p>` : ''}
       ${actionsHtml(item)}
+      ${crowdHtml}
       ${extra}
     </div>`;
 }
@@ -104,11 +109,19 @@ export function openDetail(item) {
   controller?.abort();
   controller = new AbortController();
   current = item;
+  crowdHtml = '';
   render(item, null, { loading: true });
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 
   const { signal } = controller;
+  if (item.typeId !== '15') {
+    crowdFor(item.id).then((days) => {
+      if (!days || signal.aborted || current?.id !== item.id) return;
+      crowdHtml = crowdSection(days);
+      render(...lastRender);
+    });
+  }
   api
     .detail(item.id, item.typeId, signal)
     .then((detail) => {
@@ -123,6 +136,7 @@ export function openDetail(item) {
 /** 주변 맛집·카페 상세 (평점·영업시간·메뉴는 목록에서 이미 받은 정보 사용) */
 export function openFoodDetail(item) {
   controller?.abort();
+  crowdHtml = '';
   const info = item.info || null;
   const kind = FOOD_KIND[item.kind] || FOOD_KIND.restaurant;
   const icon = kind.icon;
@@ -200,5 +214,6 @@ export function initDetail() {
     const action = e.target.closest('[data-action]')?.dataset.action;
     if (action === 'share') share();
   });
+  bindCrowdChart(body);
   dialog.addEventListener('close', () => controller?.abort());
 }

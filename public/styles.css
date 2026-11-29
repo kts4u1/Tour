@@ -20,6 +20,7 @@
   --ccafe: #92400e; --ccafe-bg: #fdf0dc;
   --cstay: #4338ca; --cstay-bg: #e0e7ff;
   --star: #f59e0b;
+  --crowd-bar: #94a3b8;
 
   --ongoing: #15803d; --ongoing-bg: #dcfce7;
   --upcoming: #1d4ed8; --upcoming-bg: #dbeafe;
@@ -54,6 +55,7 @@
     --cfood: #fb923c; --cfood-bg: #45210f;
     --ccafe: #fbbf24; --ccafe-bg: #3d2a10;
     --cstay: #a5b4fc; --cstay-bg: #24245a;
+    --crowd-bar: #64748b;
     --ongoing: #4ade80; --ongoing-bg: #0f3a22;
     --upcoming: #60a5fa; --upcoming-bg: #172a54;
     --ended: #94a3b8; --ended-bg: #1e293b;
@@ -608,3 +610,44 @@ dialog.loc-sheet { width: min(440px, 100vw); }
 .loc-nudge-close svg { width: 16px; height: 16px; }
 @keyframes nudge-in { from { transform: translate(-50%, 28px); opacity: 0; } }
 @keyframes nudge-dot { 0% { box-shadow: 0 0 0 0 rgb(45 212 191 / .6); } 100% { box-shadow: 0 0 0 9px rgb(45 212 191 / 0); } }
+
+/* ===== 혼잡도 예측 (상세 화면) ===== */
+.crowd { padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.crowd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.crowd-head h3 { margin: 0; }
+.crowd-pill { font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.crowd-pill.lv-low { color: var(--ongoing); background: var(--ongoing-bg); }
+.crowd-pill.lv-mid { color: var(--ending); background: var(--ending-bg); }
+.crowd-pill.lv-high { color: var(--c15); background: var(--c15-bg); }
+.crowd-tip { margin: 6px 0 10px; font-size: 14px; line-height: 1.55; }
+.crowd-chart { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; align-items: end; }
+.crowd-col {
+  display: grid; grid-template-rows: 112px auto auto; justify-items: center; gap: 2px;
+  min-width: 0; padding: 0 0 2px; border: 0; border-radius: 8px; background: none; color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+.crowd-col:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.crowd-col.is-active { background: color-mix(in srgb, var(--brand) 9%, transparent); }
+.crowd-track {
+  position: relative; width: 100%; height: 100%; padding-top: 18px;
+  display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line);
+}
+/* 추천 표시는 그 막대 바로 위에 (막대 영역 높이 94px 기준) */
+.crowd-tag {
+  position: absolute; left: 50%; bottom: calc(max(3px, var(--h) * 0.94px) + 3px); transform: translateX(-50%);
+  font-size: 10.5px; font-weight: 800; line-height: 1; color: var(--brand); white-space: nowrap;
+}
+.crowd-bar {
+  width: min(70%, 16px); height: max(3px, calc(var(--h) * 1%)); border-radius: 4px 4px 0 0;
+  background: var(--crowd-bar); transition: height .3s ease;
+}
+.crowd-col.is-best .crowd-bar { background: var(--brand); }
+.crowd-col.is-today .crowd-bar { box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--text); }
+.crowd-col.is-empty .crowd-bar { background: none; border: 1px dashed var(--line); height: 3px; }
+.crowd-day { font-size: 12px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.crowd-col.is-today .crowd-day { font-size: 10.5px; letter-spacing: -.03em; }
+.crowd-wd { font-size: 10.5px; color: var(--muted); line-height: 1.1; }
+.crowd-col.sat .crowd-wd { color: var(--sat); }
+.crowd-col.sun .crowd-wd { color: var(--sun); }
+.crowd-readout { margin: 8px 0 0; font-size: 13px; font-weight: 700; text-align: center; }
+.crowd-note { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); text-align: center; }

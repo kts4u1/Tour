@@ -64,7 +64,7 @@ async function handleMeta(request, env) {
       demo: data ? Boolean(data.demo) : true,
       today: todayKST(),
       dataBuiltAt: data?.builtAt ?? null,
-      dataStatus: data ? { festivals: data.festivals, places: data.places, festivalsFrom: data.festivalsFrom } : null,
+      dataStatus: data ? { festivals: data.festivals, places: data.places, festivalsFrom: data.festivalsFrom, crowd: data.crowd ?? null } : null,
       food: { enabled: true, demo: !env.KAKAO_REST_API_KEY },
     }),
     200,

@@ -22,6 +22,6 @@
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
-    "wrangler": "^4.152.0"
+    "wrangler": "^4.169.0"
   }
 }

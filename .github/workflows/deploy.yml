@@ -64,6 +64,9 @@ jobs:
 
       - name: 관광 데이터 받기 (dist/ 만들기)
         run: npm run build:static -- --require-key
+        env:
+          # 같은 날 다시 배포할 때 혼잡도 예측을 다시 받지 않고 지금 사이트의 것을 씀 (하루 호출 한도 절약)
+          SITE_URL: https://tour-nearby.car-1.workers.dev
 
       - name: Cloudflare 시크릿 확인
         run: |

@@ -23,6 +23,10 @@ export function normalizePlace(raw) {
     image: toHttps(raw.firstimage),
     thumb: toHttps(raw.firstimage2) || toHttps(raw.firstimage),
     tel: htmlToText(raw.tel) || null,
+    // 법정동 시군구 코드 5자리 (예: 51130 원주시). 혼잡도 예측과 짝지을 때만 쓰고 화면 데이터에는 넣지 않음
+    sigungu: /^\d{2}$/.test(String(raw.lDongRegnCd ?? '')) && /^\d{3}$/.test(String(raw.lDongSignguCd ?? ''))
+      ? `${raw.lDongRegnCd}${raw.lDongSignguCd}`
+      : null,
   };
 }
 

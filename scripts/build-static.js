@@ -7,12 +7,14 @@
 //   dist/            화면 파일(public/) + 지도 라이브러리
 //   dist/core/       브라우저에서 반경 검색·월별 행사를 계산하는 공용 코드 (server/ 에서 복사)
 //   dist/data/       전국 관광지·행사 데이터 (TourAPI 에서 받음)
+//                    crowd.json: 관광지 혼잡도 예측 (활용신청이 되어 있을 때만, 하루 한 번 받고 같은 날은 다시 씀)
 //   dist/_headers    보안 헤더
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { PLACE_TYPES } from '../server/catalog.js';
 import { ROOT_DIR, loadConfig, loadEnvFile } from '../server/config.js';
+import { CrowdUnavailableError, crowdUsable, demoCrowd, fetchCrowd } from '../server/crowd.js';
 import { DEMO_PLACES, buildDemoFestivals } from '../server/demo/data.js';
 import { SECURITY_HEADERS } from '../server/headers.js';
 import { monthRange, shiftMonth, todayKST } from '../server/lib/dates.js';
@@ -71,12 +73,64 @@ function loadDemoData() {
   return { festivals: buildDemoFestivals(today).filter((f) => f.end >= festivalsFrom), places };
 }
 
+const CROWD_REASONS = {
+  'not-applied': '공공데이터포털에서 "관광지 집중률 방문자 추이 예측 정보" 활용신청이 필요합니다',
+  limit: '오늘 호출 한도를 넘었습니다',
+  'no-operation': 'API 주소를 찾지 못했습니다',
+  'no-data': '연결된 관광지가 없습니다',
+};
+
+/** 지금 배포된 사이트의 혼잡도 파일 (같은 날 다시 배포할 때 API 를 또 부르지 않으려고) */
+async function previousCrowd() {
+  const site = process.env.SITE_URL;
+  if (!site) return null;
+  try {
+    const res = await fetch(new URL('/data/crowd.json', site), { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.start && data.ids && typeof data.ids === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 혼잡도 예측은 있으면 좋은 정보라, 어떤 오류가 나도 배포는 계속합니다. */
+async function loadCrowd(places) {
+  const previous = await previousCrowd();
+  if (previous?.date === today) {
+    console.log(`혼잡도 예측: 오늘 받은 것을 다시 씀 (관광지 ${Object.keys(previous.ids).length}곳)`);
+    return { crowd: previous, status: 'ok' };
+  }
+  console.log('혼잡도 예측을 받는 중...');
+  const apiBase = process.env.CROWD_API_BASE ||
+    (/KorService2\/?$/.test(config.apiBase) ? config.apiBase.replace(/KorService2\/?$/, 'TatsCnctrRateService') : 'https://apis.data.go.kr/B551011/TatsCnctrRateService');
+  let reason;
+  try {
+    const result = await fetchCrowd({ serviceKey: config.serviceKey, apiBase, mobileApp: config.mobileApp, places: Object.values(places).flat() });
+    if (Object.keys(result.ids).length > 0) {
+      return { crowd: { date: today, start: result.start, ids: result.ids }, status: result.partial ? 'partial' : 'ok' };
+    }
+    reason = 'no-data';
+  } catch (err) {
+    reason = err instanceof CrowdUnavailableError ? err.reason : 'error';
+    console.log(`  혼잡도 예측 건너뜀: ${CROWD_REASONS[reason] || '알 수 없는 오류'} (${err.message})`);
+  }
+  if (previous && crowdUsable(previous, today)) {
+    console.log(`  지난번 혼잡도 예측(${previous.start})을 계속 씀`);
+    return { crowd: previous, status: 'kept' };
+  }
+  return { crowd: null, status: reason };
+}
+
 async function main() {
   // 데이터를 먼저 받아서, 실패하면 아무것도 바꾸지 않고 끝냄 (배포도 되지 않음)
   const { festivals, places } = demo ? loadDemoData() : await loadLiveData();
   if (!demo && festivals.length === 0 && Object.values(places).every((list) => list.length === 0)) {
     throw new Error('TourAPI 에서 받은 데이터가 하나도 없습니다.');
   }
+  const { crowd, status: crowdStatus } = demo
+    ? { crowd: { date: today, ...demoCrowd(Object.values(places).flat(), today) }, status: 'demo' }
+    : await loadCrowd(places);
 
   await fs.rm(OUT, { recursive: true, force: true });
   await fs.cp(path.join(ROOT_DIR, 'public'), OUT, { recursive: true });
@@ -96,8 +150,10 @@ async function main() {
   for (const typeId of PLACE_TYPES) {
     await writeJson(path.join(OUT, 'data', `places-${typeId}.json`), { typeId, rows: encodePlaces(places[typeId]) });
   }
+  if (crowd) await writeJson(path.join(OUT, 'data', 'crowd.json'), crowd);
   const counts = Object.fromEntries(PLACE_TYPES.map((t) => [t, places[t].length]));
-  await writeJson(path.join(OUT, 'data', 'meta.json'), { demo, builtAt, festivalsFrom, festivals: festivals.length, places: counts });
+  const crowdMeta = { status: crowdStatus, count: crowd ? Object.keys(crowd.ids).length : 0, start: crowd?.start ?? null };
+  await writeJson(path.join(OUT, 'data', 'meta.json'), { demo, builtAt, festivalsFrom, festivals: festivals.length, places: counts, crowd: crowdMeta });
 
   const securityLines = Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n');
   await fs.writeFile(
@@ -106,7 +162,7 @@ async function main() {
   );
 
   console.log(`\n완료: dist/ (${demo ? '예시 데이터' : '실제 데이터'}, 행사 ${festivals.length}개, ` +
-    `관광지 ${counts[12]} · 문화시설 ${counts[14]} · 레포츠 ${counts[28]})`);
+    `관광지 ${counts[12]} · 문화시설 ${counts[14]} · 레포츠 ${counts[28]}, 혼잡도 예측 ${crowdMeta.count}곳)`);
 }
 
 main().catch((err) => {
