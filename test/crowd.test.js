@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CROWD_DAYS, CrowdUnavailableError, buildCrowdIndex, crowdUsable, demoCrowd, fetchCrowd, normalizeName, sigunguList,
+  CROWD_DAYS, CrowdUnavailableError, LEGACY_SIGUNGU, buildCrowdIndex, crowdUsable, demoCrowd, fetchCrowd, normalizeName, sigunguList,
 } from '../server/crowd.js';
 import { addDays } from '../server/lib/dates.js';
 import { normalizePlace } from '../server/normalize.js';
@@ -42,11 +42,44 @@ test('같은 시군구 안에서 이름으로 짝짓고 30일 배열로 저장',
   assert.equal(ids['2'][0], 77);
 });
 
-test('시군구 목록은 5자리 코드만, 중복 없이', () => {
+test('시군구 목록은 5자리 코드만, 중복 없이 (예전 코드 추가 가능)', () => {
   assert.deepEqual(sigunguList(PLACES), [
     { areaCd: '51', signguCd: '51130' },
     { areaCd: '51', signguCd: '51150' },
   ]);
+  const withLegacy = sigunguList(PLACES, LEGACY_SIGUNGU);
+  assert.equal(withLegacy.length, 2 + LEGACY_SIGUNGU.length);
+  assert.ok(withLegacy.some((a) => a.signguCd === '29170' && a.areaCd === '29'));
+  assert.ok(withLegacy.some((a) => a.signguCd === '36110'));
+});
+
+test('코드가 바뀐 지역(광주·전남 통합, 세종)은 시·도 + 주소의 시군구 이름 + 관광지 이름으로 짝짓기', () => {
+  const places = [
+    // 통합 뒤 TourAPI: 새 코드, 주소는 '전남광주통합특별시', 지역은 '전남'
+    { id: 'g1', title: '광주호 호수생태원', addr: '전남광주통합특별시 북구 충효샘길 6', region: '전남', sigungu: '53170' },
+    { id: 'g2', title: '무등산국립공원', addr: '전남광주통합특별시 동구 지산동', region: '전남', sigungu: '53110' },
+    { id: 'j1', title: '증도', addr: '전남광주통합특별시 신안군 증도면', region: '전남', sigungu: '53910' },
+    // 다른 시·도의 같은 이름 '동구' → 연결되면 안 됨
+    { id: 'b1', title: '초량이바구길', addr: '부산광역시 동구 초량동', region: '부산', sigungu: '26170' },
+    // 세종: 시군구 코드 없음
+    { id: 's1', title: '국립세종수목원', addr: '세종특별자치시 수목원로 136', region: '세종', sigungu: null },
+    // 같은 지역에 같은 이름 둘 → 애매해서 연결 안 함
+    { id: 'd1', title: '향교', addr: '전남광주통합특별시 나주시 교동', region: '전남', sigungu: '53170' },
+    { id: 'd2', title: '향교', addr: '전남광주통합특별시 나주시 교동길', region: '전남', sigungu: '53171' },
+  ];
+  const r = (areaCd, signguCd, signguNm, tAtsNm, rate) => ({ baseYmd: '20261201', areaCd, signguCd, signguNm, tAtsNm, cnctrRate: rate });
+  const { ids, stats } = buildCrowdIndex([
+    r('29', '29170', '북구', '광주호호수생태원', 40),
+    r('29', '29110', '동구', '무등산 국립공원', 70),
+    r('46', '46910', '신안군', '증도', 20),
+    r('29', '29110', '동구', '초량이바구길', 50), // 광주 동구 행 → 부산 관광지와 연결되면 안 됨
+    r('36', '36110', '세종시', '국립세종수목원', 30),
+    r('46', '46170', '나주시', '향교', 10),
+  ], places);
+  assert.deepEqual(Object.keys(ids).sort(), ['g1', 'g2', 'j1', 's1']);
+  assert.equal(ids.g2[0], 70);
+  assert.equal(stats.get('29').names.size, 3);
+  assert.equal(stats.get('29').matched.size, 2);
 });
 
 test('TourAPI 관광지에서 법정동 시군구 코드 5자리 만들기', () => {
@@ -97,10 +130,14 @@ test('활용신청이 안 되어 있으면 not-applied (배포는 계속할 수 
   );
 });
 
+const noData = JSON.stringify({ response: { header: { resultCode: '03', resultMsg: 'NO_DATA' } } });
+
 test('하루 호출 한도에 걸리면 받은 데까지만 (partial)', async () => {
   const { fetchImpl } = mockFetch((u) => {
-    if (u.searchParams.get('signguCd') === '51130') return { body: ok([row('51130', '간현관광지', '20261201', 33)]) };
-    return { body: gatewayError('22', 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR') };
+    const sg = u.searchParams.get('signguCd');
+    if (sg === '51130') return { body: ok([row('51130', '간현관광지', '20261201', 33)]) };
+    if (sg === '51150') return { body: gatewayError('22', 'LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR') };
+    return { body: noData };
   });
   const result = await fetchCrowd({ ...base, places: PLACES, fetchImpl });
   assert.equal(result.partial, true);

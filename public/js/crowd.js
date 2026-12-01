@@ -106,6 +106,25 @@ export function crowdSection(days) {
   </section>`;
 }
 
+/** 목록 카드에 '오늘 여유/보통/붐빔' 표시 (예측이 있는 관광지만, 카드를 그린 뒤에 붙임) */
+export async function decorateCrowdCards(container) {
+  if (!crowdAvailable()) return;
+  const data = await load();
+  if (!data?.ids || !data.start) return;
+  const offset = daysBetween(data.start, state.today);
+  if (offset < 0) return;
+  for (const card of container.querySelectorAll('.card[data-id]:not([data-crowd])')) {
+    card.dataset.crowd = '';
+    const rate = data.ids[card.dataset.id]?.[offset];
+    if (rate == null) continue;
+    const level = crowdLevel(rate);
+    card.querySelector('.card-badges')?.insertAdjacentHTML(
+      'beforeend',
+      `<span class="badge crowd-badge lv-${level.key}" title="혼잡도 예측 (집중률 ${rate})">오늘 ${level.label}</span>`,
+    );
+  }
+}
+
 /** 막대를 누르거나 손가락·마우스를 올리면 아래 줄에 그날 예측을 보여 줌 */
 export function bindCrowdChart(root) {
   const show = (e) => {

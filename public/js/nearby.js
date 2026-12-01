@@ -1,5 +1,6 @@
 // "내 주변" 화면: 반경(10~100km)별 관광지·행사
 import { api } from './api.js';
+import { decorateCrowdCards } from './crowd.js';
 import { openDetail } from './detail.js';
 import { pickLocationOnMap } from './location.js';
 import { NearbyMap } from './map.js';
@@ -171,6 +172,7 @@ function renderList(append) {
   const html = items.slice(start).map((item) => cardHtml(item, today)).join('');
   if (append) els.list.insertAdjacentHTML('beforeend', html);
   else els.list.innerHTML = html;
+  decorateCrowdCards(els.list);
   els.more.hidden = items.length >= total;
   els.more.disabled = false;
   els.more.textContent = `더 보기 (${items.length.toLocaleString()} / ${total.toLocaleString()})`;

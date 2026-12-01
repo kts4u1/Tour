@@ -14,7 +14,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { PLACE_TYPES } from '../server/catalog.js';
 import { ROOT_DIR, loadConfig, loadEnvFile } from '../server/config.js';
-import { CrowdUnavailableError, crowdUsable, demoCrowd, fetchCrowd } from '../server/crowd.js';
+import { CROWD_FORMAT, CrowdUnavailableError, crowdUsable, demoCrowd, fetchCrowd } from '../server/crowd.js';
 import { DEMO_PLACES, buildDemoFestivals } from '../server/demo/data.js';
 import { SECURITY_HEADERS } from '../server/headers.js';
 import { monthRange, shiftMonth, todayKST } from '../server/lib/dates.js';
@@ -97,7 +97,7 @@ async function previousCrowd() {
 /** 혼잡도 예측은 있으면 좋은 정보라, 어떤 오류가 나도 배포는 계속합니다. */
 async function loadCrowd(places) {
   const previous = await previousCrowd();
-  if (previous?.date === today) {
+  if (previous?.date === today && previous.v === CROWD_FORMAT) {
     console.log(`혼잡도 예측: 오늘 받은 것을 다시 씀 (관광지 ${Object.keys(previous.ids).length}곳)`);
     return { crowd: previous, status: 'ok' };
   }
@@ -108,7 +108,7 @@ async function loadCrowd(places) {
   try {
     const result = await fetchCrowd({ serviceKey: config.serviceKey, apiBase, mobileApp: config.mobileApp, places: Object.values(places).flat() });
     if (Object.keys(result.ids).length > 0) {
-      return { crowd: { date: today, start: result.start, ids: result.ids }, status: result.partial ? 'partial' : 'ok' };
+      return { crowd: { v: CROWD_FORMAT, date: today, start: result.start, ids: result.ids }, status: result.partial ? 'partial' : 'ok' };
     }
     reason = 'no-data';
   } catch (err) {

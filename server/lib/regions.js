@@ -26,6 +26,11 @@ const BY_ADDRESS_PREFIX = [
   ['경상북', '경북'], ['경북', '경북'], ['경상남', '경남'], ['경남', '경남'], ['제주', '제주'],
 ];
 
+/** 법정동 시도코드(2자리) → 짧은 시·도 이름 */
+export function regionFromLdongCode(code) {
+  return BY_LDONG_CODE[code] || null;
+}
+
 export function regionFromAddress(addr) {
   const text = String(addr || '').trim();
   for (const [prefix, region] of BY_ADDRESS_PREFIX) {
