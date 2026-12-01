@@ -14,7 +14,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { PLACE_TYPES } from '../server/catalog.js';
 import { ROOT_DIR, loadConfig, loadEnvFile } from '../server/config.js';
-import { CROWD_FORMAT, CrowdUnavailableError, crowdUsable, demoCrowd, fetchCrowd } from '../server/crowd.js';
+import { CROWD_FORMAT, CrowdUnavailableError, crowdUsable, demoCrowd, fetchCrowd, regionsWithoutData } from '../server/crowd.js';
 import { DEMO_PLACES, buildDemoFestivals } from '../server/demo/data.js';
 import { SECURITY_HEADERS } from '../server/headers.js';
 import { monthRange, shiftMonth, todayKST } from '../server/lib/dates.js';
@@ -96,19 +96,23 @@ async function previousCrowd() {
 
 /** 혼잡도 예측은 있으면 좋은 정보라, 어떤 오류가 나도 배포는 계속합니다. */
 async function loadCrowd(places) {
+  const all = Object.values(places).flat();
+  // 다시 쓸 때도 '데이터 없는 시·도'는 지금 관광지 목록으로 다시 계산
+  const reuse = (crowd) => ({ ...crowd, noData: regionsWithoutData(all, crowd.ids) });
   const previous = await previousCrowd();
   if (previous?.date === today && previous.v === CROWD_FORMAT) {
     console.log(`혼잡도 예측: 오늘 받은 것을 다시 씀 (관광지 ${Object.keys(previous.ids).length}곳)`);
-    return { crowd: previous, status: 'ok' };
+    return { crowd: reuse(previous), status: 'ok' };
   }
   console.log('혼잡도 예측을 받는 중...');
   const apiBase = process.env.CROWD_API_BASE ||
     (/KorService2\/?$/.test(config.apiBase) ? config.apiBase.replace(/KorService2\/?$/, 'TatsCnctrRateService') : 'https://apis.data.go.kr/B551011/TatsCnctrRateService');
   let reason;
   try {
-    const result = await fetchCrowd({ serviceKey: config.serviceKey, apiBase, mobileApp: config.mobileApp, places: Object.values(places).flat() });
+    const result = await fetchCrowd({ serviceKey: config.serviceKey, apiBase, mobileApp: config.mobileApp, places: all });
     if (Object.keys(result.ids).length > 0) {
-      return { crowd: { v: CROWD_FORMAT, date: today, start: result.start, ids: result.ids }, status: result.partial ? 'partial' : 'ok' };
+      const crowd = { v: CROWD_FORMAT, date: today, start: result.start, ids: result.ids, noData: result.noData };
+      return { crowd, status: result.partial ? 'partial' : 'ok' };
     }
     reason = 'no-data';
   } catch (err) {
@@ -117,7 +121,7 @@ async function loadCrowd(places) {
   }
   if (previous && crowdUsable(previous, today)) {
     console.log(`  지난번 혼잡도 예측(${previous.start})을 계속 씀`);
-    return { crowd: previous, status: 'kept' };
+    return { crowd: reuse(previous), status: 'kept' };
   }
   return { crowd: null, status: reason };
 }

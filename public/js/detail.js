@@ -1,6 +1,6 @@
 // 상세 정보 바텀시트
 import { api } from './api.js';
-import { bindCrowdChart, crowdFor, crowdSection } from './crowd.js';
+import { bindCrowdChart, crowdFor, crowdMissingFor, crowdMissingSection, crowdSection } from './crowd.js';
 import { state } from './state.js';
 import {
   FOOD_KIND, ICON, addDays, categoryIcon, distanceKm, durationText, escapeHtml, fmtDistance, fmtRange, safeUrl, statusInfo, toast,
@@ -116,9 +116,10 @@ export function openDetail(item) {
 
   const { signal } = controller;
   if (item.typeId !== '15') {
-    crowdFor(item.id).then((days) => {
-      if (!days || signal.aborted || current?.id !== item.id) return;
-      crowdHtml = crowdSection(days);
+    crowdFor(item.id).then(async (days) => {
+      const missing = !days && (await crowdMissingFor(item.region));
+      if ((!days && !missing) || signal.aborted || current?.id !== item.id) return;
+      crowdHtml = days ? crowdSection(days) : crowdMissingSection(item.region);
       render(...lastRender);
     });
   }

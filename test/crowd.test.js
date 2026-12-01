@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CROWD_DAYS, CrowdUnavailableError, LEGACY_SIGUNGU, buildCrowdIndex, crowdUsable, demoCrowd, fetchCrowd, normalizeName, sigunguList,
+  CROWD_DAYS, CrowdUnavailableError, LEGACY_SIGUNGU, buildCrowdIndex, regionsWithoutData, crowdUsable, demoCrowd, fetchCrowd, normalizeName, sigunguList,
 } from '../server/crowd.js';
 import { addDays } from '../server/lib/dates.js';
 import { normalizePlace } from '../server/normalize.js';
@@ -159,4 +159,14 @@ test('데모 혼잡도: 관광지마다 30일, 최댓값 100', () => {
   assert.equal(ids['1'].length, CROWD_DAYS);
   assert.equal(Math.max(...ids['1']), 100);
   assert.ok(ids['1'].every((v) => v >= 0 && v <= 100));
+});
+
+test('관광지가 많은데 예측이 하나도 없는 시·도만 골라냄', () => {
+  const places = [
+    ...Array.from({ length: 60 }, (_, i) => ({ id: `j${i}`, region: '전남' })),
+    ...Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, region: '서울' })),
+    ...Array.from({ length: 10 }, (_, i) => ({ id: `x${i}`, region: '세종' })), // 적어서 제외
+    { id: 'e1', region: '기타' },
+  ];
+  assert.deepEqual(regionsWithoutData(places, { s3: [1] }), ['전남']);
 });

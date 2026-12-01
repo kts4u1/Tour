@@ -238,8 +238,26 @@ export async function fetchCrowd({ serviceKey, apiBase, mobileApp, places, fetch
   for (const [cd, st] of byArea) {
     if (st.names.size >= 5 && st.matched.size / st.names.size < 0.3) log(`    ${regionFromLdongCode(cd) || cd} 예: ${st.misses.join(' | ')}`);
   }
+  const noData = regionsWithoutData(places, index.ids);
+  if (noData.length) {
+    const queried = (region) => areas.filter((a) => places.some((p) => p.region === region && p.sigungu === a.signguCd)).map((a) => a.signguCd);
+    for (const region of noData) log(`  혼잡도 자료 없음: ${region} (조회한 코드 예: ${queried(region).slice(0, 4).join(', ') || '없음'})`);
+  }
   const { stats, ...result } = index;
-  return { ...result, operation, partial: limited };
+  return { ...result, noData, operation, partial: limited };
+}
+
+/** 관광지가 꽤 있는데 예측이 하나도 연결되지 않은 시·도 (화면에서 '데이터 없음' 안내용) */
+export function regionsWithoutData(places, ids, { minPlaces = 50 } = {}) {
+  const count = new Map();
+  for (const p of places) {
+    if (!p.region || p.region === '기타') continue;
+    const c = count.get(p.region) || { all: 0, matched: 0 };
+    c.all += 1;
+    if (ids[p.id]) c.matched += 1;
+    count.set(p.region, c);
+  }
+  return [...count].filter(([, c]) => c.all >= minPlaces && c.matched === 0).map(([region]) => region).sort();
 }
 
 /** 저장해 둔 예측을 오늘 기준으로 계속 써도 되는지 (며칠 지나면 앞부분만 잘라 씀) */

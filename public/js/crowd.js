@@ -39,6 +39,21 @@ export async function crowdFor(id) {
   return days.filter((d) => d.rate != null).length >= 3 ? days : null;
 }
 
+/** 혼잡도 예측 데이터가 아예 없는 시·도인지 (예: 통합 뒤의 광주·전남) */
+export async function crowdMissingFor(region) {
+  if (!crowdAvailable() || !region) return false;
+  const data = await load();
+  return Array.isArray(data?.noData) && data.noData.includes(region);
+}
+
+export function crowdMissingSection(region) {
+  const where = region === '전남' ? '광주·전남(전남광주통합특별시)은 7월 행정구역 통합 뒤로' : `${escapeHtml(region)} 지역은 지금`;
+  return `<section class="detail-section crowd crowd-missing" aria-labelledby="crowdTitle">
+    <div class="crowd-head"><h3 id="crowdTitle">혼잡도 예측</h3></div>
+    <p class="crowd-tip">${where} 한국관광공사 혼잡도 예측 데이터가 나오지 않고 있어요. 데이터가 나오면 자동으로 보여 드릴게요.</p>
+  </section>`;
+}
+
 export function crowdLevel(rate) {
   if (rate < 35) return { key: 'low', label: '여유' };
   if (rate < 65) return { key: 'mid', label: '보통' };
