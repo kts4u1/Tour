@@ -59,3 +59,20 @@ test('찜 저장 내용: 금방 바뀌는 영업 여부는 빼고, 필요한 것
   assert.equal(event.end, '20270102');
   assert.equal('distanceKm' in event, false);
 });
+
+test('나들이 추천 날: 비 안 오는 날 중 덜 붐비는 날, 혼잡도가 없으면 맑은 날', async () => {
+  // weather.js 는 화면 요소를 찾으면서 시작하므로 빈 document 로 대신함
+  globalThis.document = { getElementById: () => null };
+  const { pickBestDay } = await import('../public/js/weather.js');
+  delete globalThis.document;
+  const days = [
+    { date: '20261229', kind: 'clear', dry: true, night: true },
+    { date: '20261230', kind: 'overcast', dry: true },
+    { date: '20261231', kind: 'rain', dry: false },
+    { date: '20270101', kind: 'clear', dry: true },
+  ];
+  const crowd = new Map([['20261229', 5], ['20261230', 30], ['20261231', 10], ['20270101', 90]]);
+  assert.deepEqual([pickBestDay(days, crowd).day.date, pickBestDay(days, crowd).by], ['20261230', 'crowd']);
+  assert.deepEqual([pickBestDay(days).day.date, pickBestDay(days).by], ['20270101', 'sky']);
+  assert.equal(pickBestDay(days.map((d) => ({ ...d, dry: false }))), null);
+});

@@ -4,6 +4,7 @@ import { bindCrowdChart, crowdFor, crowdMissingFor, crowdMissingSection, crowdSe
 import { favButton } from './favorites.js';
 import { state } from './state.js';
 import { newYearSunriseDate, sunTimes } from './sun.js';
+import { weatherFor, weatherSection } from './weather.js';
 import {
   FOOD_KIND, ICON, addDays, categoryIcon, distanceKm, durationText, escapeHtml, fmtDistance, fmtLong, fmtRange, safeUrl, statusInfo, toast,
 } from './util.js';
@@ -13,6 +14,7 @@ const body = document.getElementById('detailBody');
 let controller = null;
 let current = null;
 let crowdHtml = ''; // 혼잡도 예측 (관광지만, 따로 불러와서 끼워 넣음)
+let weatherHtml = ''; // 날씨 (기상청 예보, 혼잡도와 함께 따로 불러옴)
 let lastRender = null;
 
 function heroHtml(item) {
@@ -109,6 +111,7 @@ function render(item, detail, { loading = false, error = null } = {}) {
       ${item.start ? `<p class="detail-period">${escapeHtml(fmtRange(item.start, item.end, today, true))} <span class="len">· ${escapeHtml(durationText(item.start, item.end))}</span></p>` : ''}
       ${item.addr ? `<p class="detail-addr">${escapeHtml(item.addr)}${dist != null ? ` · ${escapeHtml(fmtDistance(dist))}` : ''}</p>` : ''}
       ${actionsHtml(item)}
+      ${weatherHtml}
       ${sunHtml(item, today)}
       ${crowdHtml}
       ${extra}
@@ -131,13 +134,23 @@ export function openDetail(item) {
   controller = new AbortController();
   current = item;
   crowdHtml = '';
+  weatherHtml = '';
   render(item, null, { loading: true });
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
 
   const { signal } = controller;
-  if (item.typeId !== '15') {
-    crowdFor(item.id).then(async (days) => {
+  const isEvent = item.typeId === '15';
+  const crowdDays = isEvent ? Promise.resolve(null) : crowdFor(item.id);
+  if (!item.end || item.end >= state.today) {
+    Promise.all([weatherFor(item.lat, item.lng), crowdDays]).then(([weather, days]) => {
+      if (!weather || signal.aborted || current?.id !== item.id) return;
+      weatherHtml = weatherSection(item, weather, days);
+      if (weatherHtml) render(...lastRender);
+    });
+  }
+  if (!isEvent) {
+    crowdDays.then(async (days) => {
       const missing = !days && (await crowdMissingFor(item.region));
       if ((!days && !missing) || signal.aborted || current?.id !== item.id) return;
       crowdHtml = days ? crowdSection(days) : crowdMissingSection(item.region);

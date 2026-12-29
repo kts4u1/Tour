@@ -59,7 +59,8 @@ export function parseResponse(text, status = 200) {
     }
     throw new TourApiError(`TourAPI 응답 형식이 예상과 다릅니다 (HTTP ${status})`, { status });
   }
-  if (header.resultCode !== '0000') {
+  // 관광공사는 '0000', 기상청은 '00' 이 정상
+  if (header.resultCode !== '0000' && header.resultCode !== '00') {
     throw new TourApiError(withHint(`TourAPI 오류: ${header.resultMsg || header.resultCode}`, header.resultCode), {
       code: header.resultCode,
       status,

@@ -60,13 +60,13 @@ export function crowdLevel(rate) {
   return { key: 'high', label: '붐빔' };
 }
 
-function dayText(ymd) {
+export function dayText(ymd) {
   const { m, d } = parseYmd(ymd);
   return `${m}월 ${d}일(${WEEKDAYS[weekdayOf(ymd)]})`;
 }
 
 /** '12월 6일(토)' 뒤에 붙일 조사: 괄호 안 요일 글자의 받침 기준 (토 → 가/예요, 월 → 이/이에요) */
-function particle(ymd, withBatchim, withoutBatchim) {
+export function particle(ymd, withBatchim, withoutBatchim) {
   const wd = WEEKDAYS[weekdayOf(ymd)];
   return josa(wd, withBatchim, withoutBatchim).slice(wd.length);
 }

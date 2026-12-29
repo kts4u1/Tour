@@ -11,6 +11,7 @@ import { SECURITY_HEADERS } from './headers.js';
 import { metaPayload } from './meta.js';
 import { festivalsForMonth, findNearby } from './services.js';
 import { TourApiError } from './tourApi.js';
+import { handleWeatherRequest } from './weather/service.js';
 
 const require = createRequire(import.meta.url);
 
@@ -32,7 +33,7 @@ function number(value, { name, min, max, fallback, integer = false }) {
   return n;
 }
 
-export function createApp({ source, rootDir, now = () => new Date(), food = null }) {
+export function createApp({ source, rootDir, now = () => new Date(), food = null, weather = null }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('etag', 'strong');
@@ -95,6 +96,12 @@ export function createApp({ source, rootDir, now = () => new Date(), food = null
   };
   api.get('/food', foodRoute('/api/food'));
   api.get('/food/ratings', foodRoute('/api/food/ratings'));
+
+  api.get('/weather', async (req, res) => {
+    const { status, body } = await handleWeatherRequest(weather, new URLSearchParams(req.query));
+    res.set('Cache-Control', 'no-store');
+    res.status(status).json(body);
+  });
 
   api.use((req, res) => res.status(404).json({ error: '없는 API 입니다.' }));
 

@@ -44,6 +44,7 @@
   <main class="container">
     <!-- 내 주변 -->
     <section class="view" id="view-nearby" role="tabpanel" aria-labelledby="tab-nearby">
+      <div class="weather-strip" id="weatherStrip" role="region" aria-label="날씨" hidden></div>
       <div class="panel filters">
         <div class="filter-label">반경</div>
         <div class="radius-group" id="radiusGroup" role="group" aria-label="반경 선택"></div>
@@ -154,7 +155,7 @@
   </main>
 
   <footer class="app-footer">
-    관광정보 제공: 한국관광공사 TourAPI · 지도: © OpenStreetMap 기여자
+    관광정보 제공: 한국관광공사 TourAPI · 날씨: 기상청 · 지도: © OpenStreetMap 기여자
   </footer>
 
   <dialog class="sheet loc-sheet" id="locationDialog" aria-labelledby="locationDialogTitle" data-mode="change" data-status="idle">

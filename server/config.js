@@ -20,6 +20,7 @@ export function loadConfig(env = process.env) {
     kakaoKey: String(env.KAKAO_REST_API_KEY || '').trim(),
     mode: serviceKey && !isTrue(env.DEMO_MODE) ? 'live' : 'demo',
     apiBase: String(env.TOUR_API_BASE || 'https://apis.data.go.kr/B551011/KorService2').replace(/\/+$/, ''),
+    weatherBase: env.WEATHER_API_BASE || undefined, // 테스트용
     mobileApp: env.TOUR_API_APP_NAME || 'TourNearby',
     cacheDir: env.CACHE_DIR ? path.resolve(env.CACHE_DIR) : path.join(ROOT_DIR, 'data', 'cache'),
     warmup: !isFalse(env.WARMUP),

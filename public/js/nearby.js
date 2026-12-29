@@ -6,6 +6,7 @@ import { favButton } from './favorites.js';
 import { pickLocationOnMap } from './location.js';
 import { NearbyMap } from './map.js';
 import { onLocationChange, state } from './state.js';
+import { initWeatherStrip, updateWeatherStrip } from './weather.js';
 import {
   ICON, categoryIcon, escapeHtml, fmtDistance, fmtRange, statusInfo, storage,
 } from './util.js';
@@ -289,12 +290,21 @@ export function initNearby() {
     openDetail(itemById.get(card.dataset.id));
   });
 
+  initWeatherStrip({
+    onIndoor() {
+      update({ category: '14', view: 'list' });
+      els.summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+  });
+
   onLocationChange(() => {
+    updateWeatherStrip();
     if (loadedOnce || !document.getElementById('view-nearby').hidden) load();
   });
 }
 
 export function activateNearby() {
+  updateWeatherStrip();
   if (!loadedOnce) load();
   else nearbyMap?.refreshSize();
 }

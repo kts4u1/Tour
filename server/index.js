@@ -5,6 +5,7 @@ import { createLiveSource } from './sources/live.js';
 import { createTourApi } from './tourApi.js';
 import { createDemoFoodService } from './food/demo.js';
 import { createFoodService, createMemoryStore } from './food/service.js';
+import { createDemoWeatherService, createWeatherService } from './weather/service.js';
 
 loadEnvFile();
 const config = loadConfig();
@@ -23,7 +24,11 @@ const food = config.kakaoKey
   ? createFoodService({ kakaoKey: config.kakaoKey, store: createMemoryStore() })
   : createDemoFoodService();
 
-const app = createApp({ source, rootDir: config.rootDir, food });
+const weather = config.mode === 'live'
+  ? createWeatherService({ serviceKey: config.serviceKey, store: createMemoryStore(), apiBase: config.weatherBase })
+  : createDemoWeatherService();
+
+const app = createApp({ source, rootDir: config.rootDir, food, weather });
 const server = app.listen(config.port, () => {
   console.log(`\n  어디갈까 서버가 실행되었습니다: http://localhost:${config.port}`);
   if (config.mode === 'demo') {

@@ -1,5 +1,5 @@
 // 서비스워커: 최신 화면을 우선 보여주고(network-first), 오프라인일 때만 저장된 화면을 사용합니다.
-const CACHE = 'tour-nearby-v8';
+const CACHE = 'tour-nearby-v9';
 const SHELL = [
   '/',
   '/styles.css',
@@ -18,6 +18,7 @@ const SHELL = [
   '/js/favorites.js',
   '/js/favView.js',
   '/js/sun.js',
+  '/js/weather.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
 ];
@@ -41,6 +42,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname === '/api/weather') return; // 지난 날씨가 남지 않게 저장하지 않음
 
   event.respondWith(
     fetch(request)

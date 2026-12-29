@@ -3,6 +3,7 @@
 // - 이 Worker 는 /api/* 요청만 처리합니다.
 //   /api/meta          앱 설정
 //   /api/detail/:id    상세 정보 (인증키가 필요해 서버에서 TourAPI 호출, 24시간 캐시)
+//   /api/weather       기상청 단기예보 (5km 칸마다 3시간에 한 번만 받아 KV 에 저장)
 import { fetchDetail } from '../server/detail.js';
 import { NotFoundError } from '../server/errors.js';
 import { SECURITY_HEADERS } from '../server/headers.js';
@@ -13,6 +14,7 @@ import { TourApiError, createTourApi } from '../server/tourApi.js';
 import { handleFoodRequest } from '../server/food/api.js';
 import { createDemoFoodService } from '../server/food/demo.js';
 import { createFoodService, createMemoryStore } from '../server/food/service.js';
+import { createDemoWeatherService, createWeatherService, handleWeatherRequest } from '../server/weather/service.js';
 
 // 맛집 지역 데이터 저장소: Workers KV (FOOD_CACHE). 없으면 이 Worker 인스턴스 메모리에 잠깐 보관
 const memoryStore = createMemoryStore(300);
@@ -35,6 +37,15 @@ function foodService(env) {
     store: env.FOOD_CACHE ? kvStore(env.FOOD_CACHE) : memoryStore,
     kakaoBaseUrl: env.KAKAO_API_BASE || undefined, // 테스트용
     panelBaseUrl: env.KAKAO_PANEL_BASE || undefined, // 테스트용
+  });
+}
+
+function weatherService(env) {
+  if (!env.TOUR_API_KEY) return createDemoWeatherService();
+  return createWeatherService({
+    serviceKey: env.TOUR_API_KEY,
+    store: env.FOOD_CACHE ? kvStore(env.FOOD_CACHE) : memoryStore,
+    apiBase: env.WEATHER_API_BASE || undefined, // 테스트용
   });
 }
 
@@ -108,6 +119,10 @@ export default {
       if (url.pathname === '/api/food' || url.pathname === '/api/food/ratings') {
         const { status, body } = await handleFoodRequest(foodService(env), url.pathname, url.searchParams);
         return json(body, status, { 'Cache-Control': 'no-store' });
+      }
+      if (url.pathname === '/api/weather') {
+        const { status, body } = await handleWeatherRequest(weatherService(env), url.searchParams);
+        return json(body, status, { 'Cache-Control': body.available ? 'private, max-age=600' : 'no-store' });
       }
       const match = url.pathname.match(/^\/api\/detail\/(\d{1,12})$/);
       if (match) return await handleDetail(request, env, ctx, match[1]);
