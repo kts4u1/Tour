@@ -1,6 +1,7 @@
 // "이달의 행사" 화면: 전국 행사를 월별로 (지역별 / 날짜순 / 일정표)
 import { api } from './api.js';
 import { openDetail } from './detail.js';
+import { favButton } from './favorites.js';
 import { onLocationChange, state } from './state.js';
 import {
   WEEKDAYS, daysBetween, debounce, distanceKm, durationText, escapeHtml, fmtDistance, fmtLong, fmtShort,
@@ -196,6 +197,7 @@ function eventRowHtml(item) {
         <div class="event-period">${period} <span class="len">· ${escapeHtml(durationText(item.start, item.end))}</span></div>
         <div class="event-addr">${escapeHtml(item.addr || item.region)}${item.distanceKm != null ? ` <span class="dist">· ${escapeHtml(fmtDistance(item.distanceKm))}</span>` : ''}</div>
       </div>
+      ${favButton('tour', item)}
     </li>`;
 }
 

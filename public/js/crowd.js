@@ -47,7 +47,7 @@ export async function crowdMissingFor(region) {
 }
 
 export function crowdMissingSection(region) {
-  const where = region === '전남' ? '광주·전남(전남광주통합특별시)은 7월 행정구역 통합 뒤로' : `${escapeHtml(region)} 지역은 지금`;
+  const where = region === '광주·전남' ? '광주·전남(전남광주통합특별시)은 2026년 7월 행정구역 통합 뒤로' : `${escapeHtml(region)} 지역은 지금`;
   return `<section class="detail-section crowd crowd-missing" aria-labelledby="crowdTitle">
     <div class="crowd-head"><h3 id="crowdTitle">혼잡도 예측</h3></div>
     <p class="crowd-tip">${where} 한국관광공사 혼잡도 예측 데이터가 나오지 않고 있어요. 데이터가 나오면 자동으로 보여 드릴게요.</p>

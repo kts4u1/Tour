@@ -1,9 +1,11 @@
 // 상세 정보 바텀시트
 import { api } from './api.js';
 import { bindCrowdChart, crowdFor, crowdMissingFor, crowdMissingSection, crowdSection } from './crowd.js';
+import { favButton } from './favorites.js';
 import { state } from './state.js';
+import { newYearSunriseDate, sunTimes } from './sun.js';
 import {
-  FOOD_KIND, ICON, addDays, categoryIcon, distanceKm, durationText, escapeHtml, fmtDistance, fmtRange, safeUrl, statusInfo, toast,
+  FOOD_KIND, ICON, addDays, categoryIcon, distanceKm, durationText, escapeHtml, fmtDistance, fmtLong, fmtRange, safeUrl, statusInfo, toast,
 } from './util.js';
 
 const dialog = document.getElementById('detailDialog');
@@ -43,8 +45,26 @@ function actionsHtml(item) {
   }
   const tel = item.tel ? String(item.tel).split(/[,\n]/)[0].replace(/[^\d+-]/g, '') : '';
   if (tel.length >= 7) out.push(`<a href="tel:${escapeHtml(tel)}">${ICON.phone}전화</a>`);
+  out.push(favButton('tour', item, { label: true }));
   out.push(`<button type="button" data-action="share">${ICON.share}공유</button>`);
   return `<div class="actions">${out.join('')}</div>`;
+}
+
+/** 일출·일몰: 오늘(아직 시작 안 한 행사는 첫날) + 새해가 가까우면 첫 해돋이 */
+function sunHtml(item, today) {
+  // 실내 위주인 문화시설(14)과 끝난 행사에는 표시하지 않음
+  if (item.lat == null || item.typeId === '14' || (item.end && item.end < today)) return '';
+  const date = item.start && item.start > today ? item.start : today;
+  const sun = sunTimes(date, item.lat, item.lng);
+  if (!sun) return '';
+  const newYear = newYearSunriseDate(today);
+  const first = newYear && newYear !== date ? sunTimes(newYear, item.lat, item.lng) : null;
+  const when = date === today ? '오늘' : fmtLong(date);
+  return `<div class="detail-sun">
+    <p>${ICON.sun}<span>${escapeHtml(when)} 일출 <b>${sun.rise}</b> · 일몰 <b>${sun.set}</b></span></p>
+    ${first ? `<p class="new-year">${ICON.sunrise}<span>새해 첫 해돋이 ${escapeHtml(fmtLong(newYear))} <b>${first.rise}</b></span></p>` : ''}
+    <small>탁 트인 지평선 기준이에요. 산이나 건물이 있으면 조금 늦게 떠요.</small>
+  </div>`;
 }
 
 function render(item, detail, { loading = false, error = null } = {}) {
@@ -89,6 +109,7 @@ function render(item, detail, { loading = false, error = null } = {}) {
       ${item.start ? `<p class="detail-period">${escapeHtml(fmtRange(item.start, item.end, today, true))} <span class="len">· ${escapeHtml(durationText(item.start, item.end))}</span></p>` : ''}
       ${item.addr ? `<p class="detail-addr">${escapeHtml(item.addr)}${dist != null ? ` · ${escapeHtml(fmtDistance(dist))}` : ''}</p>` : ''}
       ${actionsHtml(item)}
+      ${sunHtml(item, today)}
       ${crowdHtml}
       ${extra}
     </div>`;
@@ -158,6 +179,7 @@ export function openFoodDetail(item) {
     placeUrl ? `<a href="${escapeHtml(placeUrl)}" target="_blank" rel="noopener">${ICON.map}카카오맵</a>` : '',
     `<a href="https://map.naver.com/p/search/${encodeURIComponent(item.name)}" target="_blank" rel="noopener">${ICON.pin}네이버지도</a>`,
     tel.length >= 7 ? `<a href="tel:${escapeHtml(tel)}">${ICON.phone}전화</a>` : '',
+    favButton('food', item, { label: true }),
     `<button type="button" data-action="share">${ICON.share}공유</button>`,
   ].join('');
 
@@ -173,7 +195,7 @@ export function openFoodDetail(item) {
       </div>
       <h2 id="detailTitle">${escapeHtml(item.name)}</h2>
       <p class="detail-period">${ratingParts.length ? ratingParts.join(' · ') : '<span class="len">평점 정보 없음</span>'}</p>
-      <p class="detail-addr">${escapeHtml(item.address)} · ${escapeHtml(fmtDistance(item.distanceM / 1000))}</p>
+      <p class="detail-addr">${escapeHtml(item.address)}${item.distanceM != null ? ` · ${escapeHtml(fmtDistance(item.distanceM / 1000))}` : ''}</p>
       <div class="actions">${actions}</div>
       ${open ? `<section class="detail-section"><h3>영업 시간</h3><dl class="info-list">
         ${open.today ? `<div><dt>오늘</dt><dd>${escapeHtml(open.today)}</dd></div>` : ''}

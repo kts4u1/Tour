@@ -1,6 +1,8 @@
 # Cloudflare 배포
 # - 기본 브랜치에 push 하면: 테스트 → TourAPI 에서 전국 관광지·행사 데이터 받기 → Cloudflare 에 배포
 # - 매일 새벽 자동 실행: 최신 행사 데이터로 다시 배포
+#   공공데이터포털 연결이 끊겨 실패하는 날이 있어서, 그날 배포가 안 됐으면 아침·낮·저녁에 다시 시도
+#   (이미 배포된 날은 check 단계에서 바로 끝남)
 # - Actions 탭에서 "Run workflow" 로 직접 실행도 가능
 #
 # 필요한 GitHub Secrets (Settings › Secrets and variables › Actions)
@@ -14,6 +16,9 @@ on:
   push:
   schedule:
     - cron: '41 18 * * *' # 매일 한국 시간 새벽 3시 41분
+    - cron: '23 22 * * *' # 아침 7시 23분 (새벽에 실패했을 때만)
+    - cron: '17 3 * * *' # 낮 12시 17분 (아직 안 됐을 때만)
+    - cron: '37 9 * * *' # 저녁 6시 37분 (아직 안 됐을 때만)
   workflow_dispatch:
 
 permissions:
@@ -24,7 +29,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.check.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: 오늘 배포가 필요한지 확인
+        id: check
+        run: node scripts/needs-deploy.js >> "$GITHUB_OUTPUT"
+        env:
+          SITE_URL: https://tour-nearby.car-1.workers.dev
+
   test:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { decorateCrowdCards } from './crowd.js';
 import { openDetail } from './detail.js';
+import { favButton } from './favorites.js';
 import { pickLocationOnMap } from './location.js';
 import { NearbyMap } from './map.js';
 import { onLocationChange, state } from './state.js';
@@ -108,6 +109,7 @@ export function cardHtml(item, today) {
         <p class="card-meta">${ICON.pin}<span>${escapeHtml(item.addr || item.region || '')}</span></p>
       </div>
       ${item.distanceKm != null ? `<span class="distance">${escapeHtml(fmtDistance(item.distanceKm))}</span>` : ''}
+      ${favButton('tour', item)}
     </article>`;
 }
 

@@ -1,6 +1,8 @@
 // 앱 시작점
 import { api, useStaticEngine } from './api.js';
 import { initDetail } from './detail.js';
+import { initFavView } from './favView.js';
+import { initFavorites } from './favorites.js';
 import { initLocation, resolveInitialLocation } from './location.js';
 import { activateMonthly, initMonthly } from './monthly.js';
 import { activateNearby, initNearby } from './nearby.js';
@@ -94,6 +96,8 @@ async function main() {
   initNearby();
   initMonthly();
   initFood();
+  initFavView();
+  initFavorites();
   initTabs();
 
   showTab(location.hash.slice(1));

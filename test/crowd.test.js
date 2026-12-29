@@ -55,17 +55,17 @@ test('시군구 목록은 5자리 코드만, 중복 없이 (예전 코드 추가
 
 test('코드가 바뀐 지역(광주·전남 통합, 세종)은 시·도 + 주소의 시군구 이름 + 관광지 이름으로 짝짓기', () => {
   const places = [
-    // 통합 뒤 TourAPI: 새 코드, 주소는 '전남광주통합특별시', 지역은 '전남'
-    { id: 'g1', title: '광주호 호수생태원', addr: '전남광주통합특별시 북구 충효샘길 6', region: '전남', sigungu: '53170' },
-    { id: 'g2', title: '무등산국립공원', addr: '전남광주통합특별시 동구 지산동', region: '전남', sigungu: '53110' },
-    { id: 'j1', title: '증도', addr: '전남광주통합특별시 신안군 증도면', region: '전남', sigungu: '53910' },
+    // 통합 뒤 TourAPI: 새 코드, 주소는 '전남광주통합특별시', 지역은 '광주·전남'
+    { id: 'g1', title: '광주호 호수생태원', addr: '전남광주통합특별시 북구 충효샘길 6', region: '광주·전남', sigungu: '53170' },
+    { id: 'g2', title: '무등산국립공원', addr: '전남광주통합특별시 동구 지산동', region: '광주·전남', sigungu: '53110' },
+    { id: 'j1', title: '증도', addr: '전남광주통합특별시 신안군 증도면', region: '광주·전남', sigungu: '53910' },
     // 다른 시·도의 같은 이름 '동구' → 연결되면 안 됨
     { id: 'b1', title: '초량이바구길', addr: '부산광역시 동구 초량동', region: '부산', sigungu: '26170' },
     // 세종: 시군구 코드 없음
     { id: 's1', title: '국립세종수목원', addr: '세종특별자치시 수목원로 136', region: '세종', sigungu: null },
     // 같은 지역에 같은 이름 둘 → 애매해서 연결 안 함
-    { id: 'd1', title: '향교', addr: '전남광주통합특별시 나주시 교동', region: '전남', sigungu: '53170' },
-    { id: 'd2', title: '향교', addr: '전남광주통합특별시 나주시 교동길', region: '전남', sigungu: '53171' },
+    { id: 'd1', title: '향교', addr: '전남광주통합특별시 나주시 교동', region: '광주·전남', sigungu: '53170' },
+    { id: 'd2', title: '향교', addr: '전남광주통합특별시 나주시 교동길', region: '광주·전남', sigungu: '53171' },
   ];
   const r = (areaCd, signguCd, signguNm, tAtsNm, rate) => ({ baseYmd: '20261201', areaCd, signguCd, signguNm, tAtsNm, cnctrRate: rate });
   const { ids, stats } = buildCrowdIndex([
@@ -163,10 +163,10 @@ test('데모 혼잡도: 관광지마다 30일, 최댓값 100', () => {
 
 test('관광지가 많은데 예측이 하나도 없는 시·도만 골라냄', () => {
   const places = [
-    ...Array.from({ length: 60 }, (_, i) => ({ id: `j${i}`, region: '전남' })),
+    ...Array.from({ length: 60 }, (_, i) => ({ id: `j${i}`, region: '광주·전남' })),
     ...Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, region: '서울' })),
     ...Array.from({ length: 10 }, (_, i) => ({ id: `x${i}`, region: '세종' })), // 적어서 제외
     { id: 'e1', region: '기타' },
   ];
-  assert.deepEqual(regionsWithoutData(places, { s3: [1] }), ['전남']);
+  assert.deepEqual(regionsWithoutData(places, { s3: [1] }), ['광주·전남']);
 });

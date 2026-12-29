@@ -101,9 +101,9 @@ svg:not(.leaflet-container svg) { width: 20px; height: 20px; fill: none; stroke:
   max-width: 860px; margin: 0 auto; padding: 10px 16px 6px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 19px; color: var(--text); text-decoration: none; letter-spacing: -0.02em; }
+.brand { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 19px; color: var(--text); text-decoration: none; letter-spacing: -0.02em; }
 .loc-chip {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 60%;
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 60%; margin-left: auto;
   padding: 7px 10px 7px 10px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--surface-2); font-weight: 600; font-size: 14px;
 }
@@ -210,7 +210,9 @@ svg:not(.leaflet-container svg) { width: 20px; height: 20px; fill: none; stroke:
 .card-meta { margin: 0; font-size: 13.5px; color: var(--muted); display: flex; align-items: center; gap: 5px; min-width: 0; }
 .card-meta svg { width: 14px; height: 14px; }
 .card-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-meta.period { color: var(--text); font-weight: 600; }
+.card-meta.period { color: var(--text); font-weight: 600; align-items: flex-start; }
+.card-meta.period svg { margin-top: 3px; }
+.card-meta.period span { white-space: normal; } /* 끝나는 날이 잘리지 않게 */
 .distance {
   position: absolute; top: 10px; right: 10px; font-size: 13px; font-weight: 800; color: var(--brand);
   background: var(--brand-weak); padding: 2px 8px; border-radius: 999px;
@@ -429,9 +431,9 @@ html:has(dialog[open]) body, html.dialog-open body { overflow: hidden; }
 
 /* ===== 토스트 / 푸터 ===== */
 .toast {
-  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; inset: auto; margin: 0; border: 0; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   background: var(--text); color: var(--surface); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
-  z-index: 2000; box-shadow: var(--shadow); max-width: calc(100vw - 32px);
+  z-index: 2000; box-shadow: var(--shadow); width: max-content; max-width: calc(100vw - 32px); text-align: center;
 }
 .app-footer { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); }
 
@@ -651,3 +653,34 @@ dialog.loc-sheet { width: min(440px, 100vw); }
 .crowd-col.sun .crowd-wd { color: var(--sun); }
 .crowd-readout { margin: 8px 0 0; font-size: 13px; font-weight: 700; text-align: center; }
 .crowd-note { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); text-align: center; }
+
+/* ===== 찜하기 ===== */
+.fav-open {
+  position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--c15);
+}
+.fav-count {
+  position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--c15); color: var(--surface); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
+}
+/* 카드 오른쪽 아래의 하트: 보이는 크기는 작아도 누르는 자리는 넉넉하게 */
+.fav-btn {
+  position: absolute; right: 3px; bottom: 3px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center;
+  border: 0; background: none; color: var(--muted); border-radius: 50%; -webkit-tap-highlight-color: transparent;
+}
+.fav-btn svg { width: 22px; height: 22px; }
+.fav-btn[aria-pressed="true"], .fav-action[aria-pressed="true"] svg { color: var(--c15); }
+.fav-btn[aria-pressed="true"] svg, .fav-action[aria-pressed="true"] svg { fill: currentColor; }
+.fav-btn:active svg { transform: scale(.85); }
+.event-row { position: relative; }
+.event-row .event-main { padding-right: 34px; }
+.fav-group + .fav-group { margin-top: 20px; }
+.fav-group .group-title { position: static; margin: 0 0 8px; padding: 0; background: none; backdrop-filter: none; }
+@media (max-width: 640px) { dialog.fav-sheet { height: 92vh; } }
+
+/* ===== 일출·일몰 (상세 화면) ===== */
+.detail-sun { margin: 0 0 16px; padding: 10px 12px; border-radius: 12px; background: var(--ending-bg); font-size: 14px; }
+.detail-sun p { display: flex; align-items: center; gap: 8px; margin: 0; font-variant-numeric: tabular-nums; }
+.detail-sun p + p { margin-top: 4px; }
+.detail-sun svg { width: 18px; height: 18px; color: var(--ending); }
+.detail-sun small { display: block; margin-top: 4px; padding-left: 26px; font-size: 12px; color: var(--muted); }

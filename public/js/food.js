@@ -3,6 +3,7 @@
 // 처음 검색되는 지역이라 평점이 비어 있으면, 그 부분만 8곳씩 받아 채웁니다.
 import { api } from './api.js';
 import { openFoodDetail } from './detail.js';
+import { favButton } from './favorites.js';
 import { onLocationChange, state } from './state.js';
 import { FOOD_KIND, ICON, categoryIcon, escapeHtml, josa, storage } from './util.js';
 
@@ -134,25 +135,28 @@ function openBadge(info) {
   return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
 }
 
-function cardHtml(item) {
+export function foodCardHtml(item) {
   const info = item.info;
-  const menu = prefs.kind === 'stay' ? [] : (info?.menu || []).filter((m) => m.price).slice(0, 2);
-  const icon = kindText().icon;
+  const kind = FOOD_KIND[item.kind] || FOOD_KIND.restaurant;
+  const isStay = item.kind === 'stay';
+  const menu = isStay ? [] : (info?.menu || []).filter((m) => m.price).slice(0, 2);
+  const icon = kind.icon;
   return `
     <article class="card food-card" role="button" tabindex="0" data-id="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.name)} 자세히 보기">
       <div class="thumb ph ph-${icon}">${categoryIcon(icon)}</div>
       <div class="card-body">
         <div class="card-badges">
           <span class="badge cat-${icon}">${escapeHtml(item.label)}</span>
-          ${info?.tasty ? `<span class="badge tasty">${kindText().tasty}</span>` : ''}
-          ${prefs.kind === 'stay' ? '' : openBadge(info)}
+          ${info?.tasty ? `<span class="badge tasty">${kind.tasty}</span>` : ''}
+          ${isStay ? '' : openBadge(info)}
         </div>
         <h3 class="card-title">${escapeHtml(item.name)}</h3>
         <p class="card-meta rating"><span>${ratingLine(info)}</span></p>
         ${menu.length ? `<p class="card-meta"><span>${menu.map((m) => `${escapeHtml(m.name)} ${fmtWon(m.price)}`).join(' · ')}</span></p>` : ''}
         <p class="card-meta">${ICON.pin}<span>${escapeHtml(item.address)}</span></p>
       </div>
-      <span class="distance">${fmtM(item.distanceM)}</span>
+      ${item.distanceM != null ? `<span class="distance">${fmtM(item.distanceM)}</span>` : ''}
+      ${favButton('food', item)}
     </article>`;
 }
 
@@ -187,7 +191,7 @@ function render() {
     els.more.hidden = true;
     return;
   }
-  els.list.innerHTML = items.slice(0, shown).map(cardHtml).join('');
+  els.list.innerHTML = items.slice(0, shown).map(foodCardHtml).join('');
   els.more.hidden = items.length <= shown;
   els.more.textContent = `더 보기 (${Math.min(shown, items.length)} / ${items.length})`;
 }

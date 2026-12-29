@@ -25,6 +25,10 @@
         <span id="locLabel">위치 확인 중…</span>
         <svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
+      <button type="button" class="fav-open" id="favOpen" aria-haspopup="dialog" aria-label="찜한 곳 보기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.1-8.5 11.1Z"/></svg>
+        <span class="fav-count" id="favCount" hidden>0</span>
+      </button>
     </div>
     <nav class="tabs" role="tablist" aria-label="화면 선택">
       <button type="button" role="tab" id="tab-nearby" data-tab="nearby" aria-controls="view-nearby" aria-selected="true">내 주변</button>
@@ -221,6 +225,16 @@
         <p class="hint">내 주변 › 지도 보기에서 지도를 눌러 원하는 곳을 기준으로 정할 수도 있어요.</p>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="sheet fav-sheet" id="favDialog" aria-labelledby="favTitle">
+    <div class="sheet-head">
+      <h2 id="favTitle">찜한 곳</h2>
+      <button type="button" class="icon-button" data-close aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="favBody"></div>
   </dialog>
 
   <dialog class="sheet detail-sheet" id="detailDialog" aria-labelledby="detailTitle">

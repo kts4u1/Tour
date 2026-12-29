@@ -52,9 +52,6 @@ function rateOf(row) {
   return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : null;
 }
 
-// 광주는 전남과 합쳐져 TourAPI 주소·지역이 '전남'으로 나옵니다.
-const areaGroup = (region) => (region === '광주' ? '전남' : region);
-
 /** 이름이 같은 관광지 하나 찾기 (없거나 애매하면 null) */
 function findByName(list, key) {
   if (key.length < 2) return null;
@@ -83,7 +80,7 @@ export function buildCrowdIndex(rows, places, { days = CROWD_DAYS } = {}) {
       if (!bySigungu.has(p.sigungu)) bySigungu.set(p.sigungu, []);
       bySigungu.get(p.sigungu).push(entry);
     }
-    const area = areaGroup(p.region);
+    const area = p.region;
     if (area) {
       if (!byArea.has(area)) byArea.set(area, []);
       byArea.get(area).push(entry);
@@ -92,7 +89,7 @@ export function buildCrowdIndex(rows, places, { days = CROWD_DAYS } = {}) {
 
   const poolCache = new Map();
   function fallbackPool(areaCd, signguNm) {
-    const area = areaGroup(regionFromLdongCode(areaCd));
+    const area = regionFromLdongCode(areaCd);
     const cacheKey = `${area}|${signguNm}`;
     if (!poolCache.has(cacheKey)) {
       const all = byArea.get(area) || [];

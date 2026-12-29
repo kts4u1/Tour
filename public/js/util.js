@@ -51,10 +51,10 @@ export function fmtLong(ymd, withYear = false) {
 
 export function fmtRange(start, end, today, long = false) {
   const thisYear = today.slice(0, 4);
-  const withYear = start.slice(0, 4) !== thisYear || end.slice(0, 4) !== thisYear;
-  const f = long ? fmtLong : fmtShort;
-  if (start === end) return `${f(start, withYear)} 하루`;
-  return `${f(start, withYear)} ~ ${f(end, withYear)}`;
+  // 올해가 아닌 날짜에만 연도를 붙임: 12.3(목) ~ 2027.1.1(금)
+  const f = (ymd) => (long ? fmtLong : fmtShort)(ymd, ymd.slice(0, 4) !== thisYear);
+  if (start === end) return `${f(start)} 하루`;
+  return `${f(start)} ~ ${f(end)}`;
 }
 
 export function durationText(start, end) {
@@ -121,8 +121,15 @@ export function toast(message, duration = 2600) {
   const el = document.getElementById('toast');
   el.textContent = message;
   el.hidden = false;
+  // 상세 화면 같은 창(dialog)이 열려 있어도 그 위에 보이도록 popover 로 띄움 (모르는 브라우저는 기존 방식)
+  if (el.showPopover) {
+    el.popover = 'manual';
+    if (el.matches(':popover-open')) el.hidePopover();
+    el.showPopover();
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
+    if (el.hidePopover && el.matches(':popover-open')) el.hidePopover();
     el.hidden = true;
   }, duration);
 }
@@ -142,6 +149,8 @@ export function categoryIcon(typeId) {
 }
 
 export const ICON = {
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>',
+  sunrise: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a5 5 0 0 1 10 0M2.5 17H21.5M5 21h14M12 3v5M9.5 5.5 12 3l2.5 2.5M4.6 10.6l1.6 1.4M19.4 10.6 17.8 12"/></svg>',
   star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></svg>',
   calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/></svg>',
