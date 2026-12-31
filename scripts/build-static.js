@@ -23,6 +23,8 @@ import { encodeFestivals, encodePlaces } from '../server/staticData.js';
 import { createTourApi } from '../server/tourApi.js';
 
 const OUT = path.join(ROOT_DIR, 'dist');
+// dist/data 파일 형식이 바뀌면 올림 (예전 형식의 데이터를 새 화면에 쓰지 않도록)
+const DATA_FORMAT = 1;
 // 지난 몇 달치 행사까지 담을지 (이달의 행사 화면에서 이전 달 보기용)
 const FESTIVAL_HISTORY_MONTHS = 6;
 // 브라우저에서 import 하는 공용 코드 (Node 전용 모듈을 쓰지 않는 파일만)
@@ -126,16 +128,28 @@ async function loadCrowd(places) {
   return { crowd: null, status: reason };
 }
 
-async function main() {
-  // 데이터를 먼저 받아서, 실패하면 아무것도 바꾸지 않고 끝냄 (배포도 되지 않음)
-  const { festivals, places } = demo ? loadDemoData() : await loadLiveData();
-  if (!demo && festivals.length === 0 && Object.values(places).every((list) => list.length === 0)) {
-    throw new Error('TourAPI 에서 받은 데이터가 하나도 없습니다.');
+/** 지금 사이트에 올라가 있는 데이터 파일 그대로 (없거나 형식이 다르면 null) */
+async function siteData() {
+  const site = process.env.SITE_URL;
+  if (!site) return null;
+  const read = async (name) => {
+    const res = await fetch(new URL(`/data/${name}`, site), { signal: AbortSignal.timeout(30000) });
+    if (!res.ok || !/json/.test(res.headers.get('content-type') || '')) throw new Error(`${name} HTTP ${res.status}`);
+    return res.json();
+  };
+  try {
+    const meta = await read('meta.json');
+    if (meta.demo || (meta.format ?? 1) !== DATA_FORMAT) return null;
+    const names = ['festivals.json', ...PLACE_TYPES.map((t) => `places-${t}.json`), ...(meta.crowd?.count ? ['crowd.json'] : [])];
+    return { meta, files: Object.fromEntries(await Promise.all(names.map(async (name) => [name, await read(name)]))) };
+  } catch (err) {
+    console.log(`  지금 사이트의 데이터를 가져오지 못함: ${err.message}`);
+    return null;
   }
-  const { crowd, status: crowdStatus } = demo
-    ? { crowd: { date: today, ...demoCrowd(Object.values(places).flat(), today) }, status: 'demo' }
-    : await loadCrowd(places);
+}
 
+/** 화면 파일, 지도 라이브러리, 공용 코드, 보안 헤더 */
+async function writeShell() {
   await fs.rm(OUT, { recursive: true, force: true });
   await fs.cp(path.join(ROOT_DIR, 'public'), OUT, { recursive: true });
 
@@ -148,6 +162,50 @@ async function main() {
     await fs.copyFile(path.join(ROOT_DIR, 'server', file), path.join(OUT, 'core', file));
   }
 
+  const securityLines = Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n');
+  await fs.writeFile(
+    path.join(OUT, '_headers'),
+    `/*\n${securityLines}\n\n/data/*\n  Cache-Control: public, max-age=600\n\n/vendor/*\n  Cache-Control: public, max-age=604800\n`,
+  );
+}
+
+const commit = process.env.GITHUB_SHA || null;
+
+/**
+ * 코드를 고쳐서 배포하는데 공공데이터포털이 안 되면, 지금 사이트의 데이터로 배포합니다.
+ * 데이터를 만든 시각(builtAt)은 그대로 두어서, 다음 예약 실행 때 새 데이터를 다시 받습니다.
+ * 예약 실행은 새 데이터를 받는 것이 목적이라 그대로 실패하게 둡니다.
+ */
+async function deployWithSiteData(reason) {
+  if (process.env.GITHUB_EVENT_NAME === 'schedule') return false;
+  console.log(`${reason}\n새 데이터를 받지 못해, 지금 사이트에 있는 데이터로 배포합니다.`);
+  const site = await siteData();
+  if (!site) return false;
+  await writeShell();
+  for (const [name, data] of Object.entries(site.files)) await writeJson(path.join(OUT, 'data', name), data);
+  await writeJson(path.join(OUT, 'data', 'meta.json'), { ...site.meta, commit });
+  console.log(`\n완료: dist/ (지금 사이트의 데이터, ${site.meta.builtAt} 에 만든 것)`);
+  return true;
+}
+
+async function main() {
+  // 데이터를 먼저 받아서, 실패하면 아무것도 바꾸지 않고 끝냄 (배포도 되지 않음)
+  let loaded;
+  try {
+    loaded = demo ? loadDemoData() : await loadLiveData();
+  } catch (err) {
+    if (await deployWithSiteData(err.message)) return;
+    throw err;
+  }
+  const { festivals, places } = loaded;
+  if (!demo && festivals.length === 0 && Object.values(places).every((list) => list.length === 0)) {
+    throw new Error('TourAPI 에서 받은 데이터가 하나도 없습니다.');
+  }
+  const { crowd, status: crowdStatus } = demo
+    ? { crowd: { date: today, ...demoCrowd(Object.values(places).flat(), today) }, status: 'demo' }
+    : await loadCrowd(places);
+
+  await writeShell();
   const builtAt = new Date().toISOString();
   console.log('데이터 파일:');
   await writeJson(path.join(OUT, 'data', 'festivals.json'), { from: festivalsFrom, rows: encodeFestivals(festivals) });
@@ -157,13 +215,7 @@ async function main() {
   if (crowd) await writeJson(path.join(OUT, 'data', 'crowd.json'), crowd);
   const counts = Object.fromEntries(PLACE_TYPES.map((t) => [t, places[t].length]));
   const crowdMeta = { status: crowdStatus, count: crowd ? Object.keys(crowd.ids).length : 0, start: crowd?.start ?? null };
-  await writeJson(path.join(OUT, 'data', 'meta.json'), { demo, builtAt, festivalsFrom, festivals: festivals.length, places: counts, crowd: crowdMeta });
-
-  const securityLines = Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n');
-  await fs.writeFile(
-    path.join(OUT, '_headers'),
-    `/*\n${securityLines}\n\n/data/*\n  Cache-Control: public, max-age=600\n\n/vendor/*\n  Cache-Control: public, max-age=604800\n`,
-  );
+  await writeJson(path.join(OUT, 'data', 'meta.json'), { format: DATA_FORMAT, demo, builtAt, commit, festivalsFrom, festivals: festivals.length, places: counts, crowd: crowdMeta });
 
   console.log(`\n완료: dist/ (${demo ? '예시 데이터' : '실제 데이터'}, 행사 ${festivals.length}개, ` +
     `관광지 ${counts[12]} · 문화시설 ${counts[14]} · 레포츠 ${counts[28]}, 혼잡도 예측 ${crowdMeta.count}곳)`);

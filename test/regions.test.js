@@ -20,6 +20,11 @@ test('예약 배포: 오늘(한국 시간) 이미 만든 데이터면 건너뜀'
   assert.equal(check('schedule', '2026-12-25T18:50:00Z'), false); // 한국 26일 새벽에 배포됨
   assert.equal(check('schedule', '2026-12-25T14:50:00Z'), true); // 한국 25일 밤 데이터
   assert.equal(check('schedule', null), true); // 사이트 확인 실패
+  // 오늘 데이터가 있어도, 고친 코드가 아직 안 올라갔으면 배포
+  const builtAt = '2026-12-25T18:50:00Z';
+  assert.equal(needsDeploy({ eventName: 'schedule', builtAt, siteCommit: 'old', commit: 'new', now }), true);
+  assert.equal(needsDeploy({ eventName: 'schedule', builtAt, siteCommit: undefined, commit: 'new', now }), true);
+  assert.equal(needsDeploy({ eventName: 'schedule', builtAt, siteCommit: 'new', commit: 'new', now }), false);
   assert.equal(check('push', '2026-12-25T18:50:00Z'), true);
   assert.equal(check('workflow_dispatch', '2026-12-25T18:50:00Z'), true);
 });
