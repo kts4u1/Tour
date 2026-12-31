@@ -66,9 +66,11 @@ const body = (list, code = '00') => JSON.stringify({ response: { header: { resul
 
 function setup({ reply, at = '2026-12-30T04:30:00Z' }) {
   const calls = [];
+  const jobs = [];
   const clock = { now: new Date(at) };
   const service = createWeatherService({
-    serviceKey: 'k%2B1', store: createMemoryStore(), now: () => clock.now, gate: { until: 0 },
+    serviceKey: 'k%2B1', store: createMemoryStore(), now: () => clock.now, gate: { until: 0 }, pending: new Map(),
+    background: (promise) => jobs.push(promise),
     fetchImpl: async (url) => {
       const u = new URL(url);
       calls.push(u.searchParams);
@@ -76,26 +78,45 @@ function setup({ reply, at = '2026-12-30T04:30:00Z' }) {
       return new Response(text, { status });
     },
   });
-  return { service, calls, clock };
+  return { service, calls, clock, jobs };
 }
 const plan = { 20261230: [1, 0, 0], 20261231: [1, 0, 0], 20270101: [3, 0, 20] };
 
-test('같은 칸은 발표 때마다 한 번만 받고, 오늘 최저·최고는 새벽 발표에서 채움', async () => {
-  const { service, calls, clock } = setup({
+test('같은 칸은 발표 때마다 한 번만 받고, 새 발표는 저장된 예보를 먼저 보여 준 뒤 뒤에서 받음', async () => {
+  const { service, calls, clock, jobs } = setup({
     reply: (q) => ({ text: body(items(plan, q.get('base_time') === '0200' ? { extremes: { 20261230: [-6, 4] } } : { from: '202612301200' })) }),
   });
-  const first = await handleWeatherRequest(service, params(SEOUL));
+  const [first] = await Promise.all([handleWeatherRequest(service, params(SEOUL)), service.get({ lat: 37.567, lng: 126.979 })]); // 같은 칸 동시 요청
   assert.equal(first.body.available, true);
-  assert.deepEqual([first.body.days[0].min, first.body.days[0].max], [-6, 4]);
   assert.deepEqual(calls.map((q) => q.get('base_time')), ['1100', '0200']);
   assert.deepEqual([calls[0].get('serviceKey'), calls[0].get('nx'), calls[0].get('ny'), calls[0].get('dataType')], ['k+1', '60', '127', 'JSON']);
 
-  await service.get({ lat: 37.567, lng: 126.979 }); // 같은 칸
+  await service.get(SEOUL);
   assert.equal(calls.length, 2);
+  assert.equal(jobs.length, 0);
+
   clock.now = new Date('2026-12-30T05:30:00Z'); // 14시 발표 뒤
+  assert.equal((await service.get(SEOUL)).base, '202612301100'); // 기다리지 않고 저장된 예보
+  await Promise.all(jobs);
   const later = await service.get(SEOUL);
+  assert.equal(later.base, '202612301400');
   assert.deepEqual(calls.map((q) => q.get('base_time')), ['1100', '0200', '1400']); // 최저·최고는 저장해 둔 값
-  assert.equal(later.days[0].max, 4);
+  assert.equal(later.days[0].min, -6);
+});
+
+test('오늘 최저·최고: 새벽 발표값보다 기온이 더 내려가거나 오르면 맞춤, 앞날은 발표값 그대로', () => {
+  const data = compactForecast(items({ 20261230: [1, 0, 0], 20261231: [1, 0, 0] }, { from: '202612301200', extremes: { 20261230: [9, 11], 20261231: [-3, 2] } }));
+  const { days } = summarizeForecast(data, new Date('2026-12-30T04:30:00Z')); // 12시 7도 ~ 23시 18도
+  assert.deepEqual([days[0].min, days[0].max], [7, 18]);
+  assert.deepEqual([days[1].min, days[1].max], [-3, 2]);
+});
+
+test('연결이 끊기면 한 번 더 시도', async () => {
+  const { service, calls } = setup({
+    reply: (q, n) => (n === 1 ? { status: 503, text: 'busy' } : { text: body(items(plan, { extremes: { 20261230: [-6, 4] } })) }),
+  });
+  assert.equal((await service.get(SEOUL)).days.length, 3);
+  assert.ok(calls.filter((q) => q.get('base_time') === '1100').length === 2);
 });
 
 test('아직 안 올라온 발표면 바로 전 발표로', async () => {
@@ -103,17 +124,18 @@ test('아직 안 올라온 발표면 바로 전 발표로', async () => {
     reply: (q) => ({ text: q.get('base_time') === '1100' ? body([], '03') : body(items(plan, { extremes: { 20261230: [-6, 4] } })) }),
   });
   assert.equal((await service.get(SEOUL)).days.length, 3);
-  assert.deepEqual(calls.map((q) => q.get('base_time')), ['1100', '0800']);
+  assert.deepEqual(calls.map((q) => q.get('base_time')), ['1100', '0200', '0800']);
 });
 
 test('활용신청 전이면 숨기도록 알리고, 5분 동안 다시 묻지 않음', async () => {
   const { service, calls, clock } = setup({ reply: () => ({ status: 403, text: 'Forbidden' }) });
   assert.deepEqual((await handleWeatherRequest(service, params(SEOUL))).body, { available: false, reason: 'not-applied' });
+  assert.equal(calls.length, 2); // 최신 발표 + 새벽 발표
   await handleWeatherRequest(service, params({ lat: 35.16, lng: 126.85 }));
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   clock.now = new Date(clock.now.getTime() + 6 * 60 * 1000);
   await handleWeatherRequest(service, params(SEOUL));
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 4);
 });
 
 test('기상청이 실패하면 저장해 둔 예보를 씀, 저장한 것도 없으면 숨김', async () => {
@@ -121,7 +143,7 @@ test('기상청이 실패하면 저장해 둔 예보를 씀, 저장한 것도 �
   const { service, clock } = setup({ reply: () => (down ? { status: 500, text: 'oops' } : { text: body(items(plan, { extremes: { 20261230: [-6, 4] } })) }) });
   await service.get(SEOUL);
   down = true;
-  clock.now = new Date('2026-12-30T09:00:00Z');
+  clock.now = new Date('2026-12-30T16:00:00Z'); // 12시간 넘게 지난 예보
   assert.equal((await service.get(SEOUL)).stale, true);
   assert.deepEqual((await handleWeatherRequest(service, params({ lat: 35.16, lng: 126.85 }))).body, { available: false, reason: 'error' });
 });

@@ -17,8 +17,10 @@ export function weatherFor(lat, lng) {
   const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.promise;
-  const promise = api
-    .weather({ lat: lat.toFixed(2), lng: lng.toFixed(2) })
+  const ask = () => api.weather({ lat: lat.toFixed(2), lng: lng.toFixed(2) });
+  const promise = ask()
+    // 기상청이 잠깐 느린 때가 있어서 한 번만 더 물어봄 (활용신청 전이면 바로 숨김)
+    .then((data) => (data?.reason === 'error' ? new Promise((r) => setTimeout(r, 3000)).then(ask) : data))
     .then((data) => (data?.available ? data : null))
     .catch(() => null);
   cache.set(key, { at: Date.now(), promise });
@@ -118,7 +120,7 @@ export async function updateWeatherStrip() {
   // 지난번에 날씨가 나왔으면 자리를 미리 잡아 두어 목록이 밀리지 않게
   if (strip.hidden && storage.get('weatherSeen')) {
     strip.hidden = false;
-    strip.innerHTML = '';
+    strip.innerHTML = '<p class="wx-loading">날씨를 확인하는 중…</p>';
   }
   const weather = await weatherFor(loc.lat, loc.lng);
   if (id !== requested) return;

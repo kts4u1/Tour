@@ -40,12 +40,14 @@ function foodService(env) {
   });
 }
 
-function weatherService(env) {
+function weatherService(env, ctx) {
   if (!env.TOUR_API_KEY) return createDemoWeatherService();
   return createWeatherService({
     serviceKey: env.TOUR_API_KEY,
     store: env.FOOD_CACHE ? kvStore(env.FOOD_CACHE) : memoryStore,
     apiBase: env.WEATHER_API_BASE || undefined, // 테스트용
+    pending: new Map(), // Worker 는 다른 요청의 작업을 이어받을 수 없어서 요청마다 따로
+    background: (promise) => ctx.waitUntil(promise),
   });
 }
 
@@ -121,7 +123,7 @@ export default {
         return json(body, status, { 'Cache-Control': 'no-store' });
       }
       if (url.pathname === '/api/weather') {
-        const { status, body } = await handleWeatherRequest(weatherService(env), url.searchParams);
+        const { status, body } = await handleWeatherRequest(weatherService(env, ctx), url.searchParams);
         return json(body, status, { 'Cache-Control': body.available ? 'private, max-age=600' : 'no-store' });
       }
       const match = url.pathname.match(/^\/api\/detail\/(\d{1,12})$/);

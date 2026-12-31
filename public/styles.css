@@ -698,6 +698,7 @@ dialog.loc-sheet { width: min(440px, 100vw); }
 .wx-now-text b { font-size: 18px; font-weight: 800; margin-right: 2px; }
 .wx-mini { margin-left: auto; display: flex; gap: 9px; font-size: 16px; white-space: nowrap; }
 .wx-mini i { margin-right: 2px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); }
+.wx-loading { margin: 0; line-height: 48px; font-size: 13.5px; color: var(--muted); }
 #weatherMore { padding: 4px 0 12px; border-top: 1px solid var(--line); }
 .wx-days { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .wx-days li { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 6px 2px; border-radius: 10px; font-variant-numeric: tabular-nums; }

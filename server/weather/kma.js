@@ -37,7 +37,7 @@ export function latestBase(now = new Date(), back = 0) {
 
 export function createKma({ serviceKey, apiBase = KMA_BASE, fetchImpl = (...args) => fetch(...args), timeoutMs = 9000 }) {
   const key = normalizeServiceKey(serviceKey);
-  return async function forecast({ nx, ny, date, time }) {
+  async function once({ nx, ny, date, time }) {
     const query = new URLSearchParams({ pageNo: '1', numOfRows: '1500', dataType: 'JSON', base_date: date, base_time: time, nx: String(nx), ny: String(ny) });
     let res;
     let text;
@@ -50,6 +50,15 @@ export function createKma({ serviceKey, apiBase = KMA_BASE, fetchImpl = (...args
     // 활용신청 전이면 상태 코드만 401/403 으로 오고 본문이 제각각이라 먼저 확인
     if (res.status === 401 || res.status === 403) throw new TourApiError(`기상청 API 접근 거부 (HTTP ${res.status})`, { code: '30', status: res.status });
     return parseResponse(text, res.status).items;
+  }
+  // 응답이 느리거나 끊기는 때가 있어서, 연결 오류·서버 오류는 한 번 더 시도
+  return async function forecast(params) {
+    try {
+      return await once(params);
+    } catch (err) {
+      if (err.code !== 'NETWORK' && !(err.status >= 500)) throw err;
+      return once(params);
+    }
   };
 }
 
@@ -89,6 +98,16 @@ function mostCommon(values) {
   return [...count].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0];
 }
 
+/**
+ * 그날의 최저·최고 기온. 앞날은 기상청 발표값(아침 최저·낮 최고)을 그대로 씀.
+ * 오늘은 새벽에 발표한 값이라, 지금보다 기온이 더 내려가거나 오르면 거기에 맞춤.
+ * 발표값이 없으면 오늘은 비워 두고(지나간 시간을 모름), 앞날은 시간별 기온에서 구함.
+ */
+function range(published, temps, isToday) {
+  const pick = (value, fn) => (value == null ? (isToday ? null : fn(...temps)) : isToday ? fn(value, ...temps) : value);
+  return { min: pick(published?.min, Math.min), max: pick(published?.max, Math.max) };
+}
+
 /** 저장해 둔 예보에서 지금 날씨와 날짜별 낮(9~18시) 날씨 만들기 */
 export function summarizeForecast({ slots, extremes = {} }, now = new Date()) {
   const today = todayKST(now);
@@ -120,9 +139,7 @@ export function summarizeForecast({ slots, extremes = {} }, now = new Date()) {
       pop,
       dry: !wet.length && pop < 60,
       ...(night ? { night: true } : {}),
-      // 오늘은 지나간 시간의 기온이 빠져 있어서, 발표된 최저·최고가 없으면 비워 둠
-      min: extremes[date]?.min ?? (isToday ? null : Math.min(...temps)),
-      max: extremes[date]?.max ?? (isToday ? null : Math.max(...temps)),
+      ...range(extremes[date], temps, isToday),
     });
   }
   const [kind, label] = describe(current[2], current[3]);
