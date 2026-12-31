@@ -75,4 +75,8 @@ test('나들이 추천 날: 비 안 오는 날 중 덜 붐비는 날, 혼잡도�
   assert.deepEqual([pickBestDay(days, crowd).day.date, pickBestDay(days, crowd).by], ['20261230', 'crowd']);
   assert.deepEqual([pickBestDay(days).day.date, pickBestDay(days).by], ['20270101', 'sky']);
   assert.equal(pickBestDay(days.map((d) => ({ ...d, dry: false }))), null);
+  // 모두 맑으면 겨울엔 덜 추운 날, 여름엔 덜 더운 날
+  const clear = (max) => max.map((m, i) => ({ date: `2027010${i + 1}`, kind: 'clear', dry: true, max: m }));
+  assert.equal(pickBestDay(clear([-8, -4, -2])).day.date, '20270103');
+  assert.equal(pickBestDay(clear([35, 29, 33])).day.date, '20270102');
 });

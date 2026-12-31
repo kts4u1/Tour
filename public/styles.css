@@ -709,7 +709,8 @@ dialog.loc-sheet { width: min(440px, 100vw); }
 .wx-days .sun .wx-date i { color: var(--sun); }
 .wx-icon { font-size: 21px; line-height: 1.25; }
 .wx-label { font-size: 11.5px; line-height: 1.25; color: var(--muted); text-align: center; }
-.wx-temp { font-size: 12.5px; white-space: nowrap; }
+.wx-temp { font-size: 12px; letter-spacing: -.02em; white-space: nowrap; }
+.wx-temp i { margin: 0 1px; font-style: normal; color: var(--muted); }
 .wx-pop { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .wx-crowd { margin-top: 2px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
 .wx-crowd.lv-low { color: var(--ongoing); background: var(--ongoing-bg); }

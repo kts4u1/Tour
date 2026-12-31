@@ -51,7 +51,7 @@ function daysHtml(days, crowd = null, bestDate = null) {
         <span class="wx-date">${d.night ? '오늘 밤' : `${d.date === state.today ? '오늘' : `${parseYmd(d.date).d}일`} <i>${WEEKDAYS[wd]}</i>`}</span>
         <span class="wx-icon" aria-hidden="true">${emoji(d)}</span>
         <span class="wx-label">${escapeHtml(d.label)}</span>
-        <span class="wx-temp"><span class="sr-only">최저 </span>${degree(d.min)} / <span class="sr-only">최고 </span><b>${degree(d.max)}</b></span>
+        <span class="wx-temp"><span class="sr-only">최저 </span>${degree(d.min)}<i>/</i><span class="sr-only">최고 </span><b>${degree(d.max)}</b></span>
         <span class="wx-pop"><span class="sr-only">비 올 확률 </span>💧${d.pop}%</span>
         ${level ? `<span class="wx-crowd lv-${level.key}">${level.label}</span>` : ''}
       </li>`;
@@ -59,7 +59,7 @@ function daysHtml(days, crowd = null, bestDate = null) {
     .join('')}</ul>`;
 }
 
-/** 비·눈 예보가 없는 날 중 가장 덜 붐비는 날, 혼잡도 자료가 없으면 하늘이 가장 맑은 날 (이미 저문 오늘은 제외) */
+/** 비·눈 예보가 없는 날 중 가장 덜 붐비는 날, 혼잡도 자료가 없으면 맑고 지내기 좋은 기온인 날 (이미 저문 오늘은 제외) */
 export function pickBestDay(days, crowd = null) {
   const dry = days.filter((d) => d.dry && !d.night);
   if (!dry.length) return null;
@@ -67,7 +67,10 @@ export function pickBestDay(days, crowd = null) {
   if (rated.length) {
     return { day: rated.reduce((a, b) => (crowd.get(b.date) < crowd.get(a.date) ? b : a)), by: 'crowd' };
   }
-  return { day: dry.reduce((a, b) => (SKY_RANK[b.kind] < SKY_RANK[a.kind] ? b : a)), by: 'sky' };
+  // 하늘이 비슷하면 낮 기온이 20도에 가까운 날 (겨울엔 덜 추운 날, 여름엔 덜 더운 날)
+  const comfort = (d) => (d.max == null ? 99 : Math.abs(d.max - 20));
+  const better = (a, b) => SKY_RANK[b.kind] - SKY_RANK[a.kind] || comfort(b) - comfort(a);
+  return { day: dry.reduce((a, b) => (better(a, b) < 0 ? b : a)), by: 'sky' };
 }
 
 /** 상세 화면. crowdDays: crowdFor() 결과 또는 null */
@@ -85,7 +88,7 @@ export function weatherSection(item, weather, crowdDays = null) {
     tip = '앞으로 며칠은 비나 눈 예보가 있어요. 우산을 챙기세요';
   } else {
     const when = `<b>${escapeHtml(dayText(best.day.date))}</b>${particle(best.day.date, '이에요', '예요')}`;
-    tip = best.by === 'crowd' ? `비·눈 예보 없이 가장 한산한 날은 ${when}` : `비·눈 예보 없이 가장 맑은 날은 ${when}`;
+    tip = best.by === 'crowd' ? `비·눈 예보 없이 가장 한산한 날은 ${when}` : `비·눈 예보 없이 나들이하기 좋은 날은 ${when}`;
   }
   return `<section class="detail-section wx" aria-labelledby="wxTitle">
     <h3 id="wxTitle">날씨</h3>
