@@ -35,7 +35,7 @@ export function latestBase(now = new Date(), back = 0) {
   return { date, time: `${String(2 + slot * 3).padStart(2, '0')}00` };
 }
 
-export function createKma({ serviceKey, apiBase = KMA_BASE, fetchImpl = (...args) => fetch(...args), timeoutMs = 9000 }) {
+export function createKma({ serviceKey, apiBase = KMA_BASE, fetchImpl = (...args) => fetch(...args), timeoutMs = 10000, hedgeMs = 4500 }) {
   const key = normalizeServiceKey(serviceKey);
   async function once({ nx, ny, date, time }) {
     const query = new URLSearchParams({ pageNo: '1', numOfRows: '1500', dataType: 'JSON', base_date: date, base_time: time, nx: String(nx), ny: String(ny) });
@@ -51,13 +51,26 @@ export function createKma({ serviceKey, apiBase = KMA_BASE, fetchImpl = (...args
     if (res.status === 401 || res.status === 403) throw new TourApiError(`기상청 API 접근 거부 (HTTP ${res.status})`, { code: '30', status: res.status });
     return parseResponse(text, res.status).items;
   }
-  // 응답이 느리거나 끊기는 때가 있어서, 연결 오류·서버 오류는 한 번 더 시도
+  const retryable = (err) => err.code === 'NETWORK' || err.status >= 500;
+
+  // 보통 3~4초면 답이 오는데 가끔 아예 응답이 없어서, 늦어지면 새 요청을 하나 더 보내 먼저 온 답을 씀
   return async function forecast(params) {
-    try {
-      return await once(params);
-    } catch (err) {
-      if (err.code !== 'NETWORK' && !(err.status >= 500)) throw err;
+    const first = once(params);
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(resolve, hedgeMs, { late: true });
+    });
+    const outcome = await Promise.race([first.then((items) => ({ items }), (err) => ({ err })), late]);
+    clearTimeout(timer);
+    if (outcome.items) return outcome.items;
+    if (outcome.err) {
+      if (!retryable(outcome.err)) throw outcome.err;
       return once(params);
+    }
+    try {
+      return await Promise.any([first, once(params)]);
+    } catch (all) {
+      throw all.errors.find((err) => !retryable(err)) || all.errors[0];
     }
   };
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemoryStore } from '../server/food/service.js';
-import { compactForecast, latestBase, summarizeForecast, toGrid } from '../server/weather/kma.js';
+import { compactForecast, createKma, latestBase, summarizeForecast, toGrid } from '../server/weather/kma.js';
 import { createDemoWeatherService, createWeatherService, handleWeatherRequest } from '../server/weather/service.js';
 
 const SEOUL = { lat: 37.5665, lng: 126.978 };
@@ -117,6 +117,22 @@ test('연결이 끊기면 한 번 더 시도', async () => {
   });
   assert.equal((await service.get(SEOUL)).days.length, 3);
   assert.ok(calls.filter((q) => q.get('base_time') === '1100').length === 2);
+});
+
+test('응답이 늦으면 새 요청을 하나 더 보내 먼저 온 답을 씀', async () => {
+  let calls = 0;
+  const forecast = createKma({
+    serviceKey: 'k', hedgeMs: 5, timeoutMs: 200,
+    fetchImpl: (url, { signal }) => {
+      calls += 1;
+      if (calls > 1) return Promise.resolve(new Response(body(items(plan))));
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))); // 응답 없음
+    },
+  });
+  const started = Date.now();
+  assert.ok((await forecast({ nx: 60, ny: 127, date: '20261230', time: '1100' })).length > 0);
+  assert.equal(calls, 2);
+  assert.ok(Date.now() - started < 150);
 });
 
 test('아직 안 올라온 발표면 바로 전 발표로', async () => {
